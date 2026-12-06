@@ -1,0 +1,132 @@
+ARTIFACT base=D:\Claude\swiftright\.work\sr0-ime45\src exe_sha256=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 dll_sha256=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7
+ARTIFACT_OK
+registered=SR0N-ime-f7-tsf-r7e-6 at=2026-10-23T02:00:04.6656624+05:30
+state=Ready last_result=0
+deleted=SR0N-ime-f7-tsf-r7e-6 exists_after=False
+ARTIFACT base=D:\Claude\swiftright\.work\sr0-ime45\src exe_sha256=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 dll_sha256=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 class=native check=ime-f7-tsf tag=r7e-6
+    0.2s host=BOGUS-DELL user=adrds session=1 fixture=F7 started=2026-10-23T02:00:05.8172117+05:30
+    0.3s ARTIFACTS exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 renderer=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 match=True
+    0.4s CHECK ime-installed PASS :: tip_registered=True user_has_tip=True (want 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}) user_tips=[0409:00000409 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}] hkls_0411=[0x04110411]
+    1.0s fixture=F7 pid=10996 window_hwnd=45814344 polls=2 exited_early=False dpi=240
+    2.6s probe_thread=52648 layout_before=0x04110411 ja_hkl=0x04110411 input_struct_size=40
+    5.6s foreground_failed fg=[hwnd=36310154 pid=31044 class=[Chrome_WidgetWin_1] title=[Claude]]
+    5.6s focus[Row 2]=not_foreground
+    8.2s foreground_failed fg=[hwnd=36310154 pid=31044 class=[Chrome_WidgetWin_1] title=[Claude]]
+    8.2s driver_abort=foreground-lost fg=[hwnd=36310154 pid=31044 class=[Chrome_WidgetWin_1] title=[Claude]] probe=45814344
+    8.2s key_skipped setup-a reason=foreground-lost
+   28.3s wait_value[Row 2] TIMEOUT expected=[Row 2ka] last=[Row 2]
+   58.4s wait_element[inserted row 99 (Engine 0)] TIMEOUT
+   78.4s wait_value[Row 2] TIMEOUT expected=[Row 2kana] last=[NOT_FOUND]
+   78.4s ready_file=False waited_ms=1
+   78.4s CHECK precondition-row2 FAIL :: value=[NOT_FOUND] (after the exe's programmatic F7 script)
+   82.0s ime_switch set_open_rc=-1 set_conv_rc=-1 readback open=-1 conv=0xFFFFFFFFFFFFFFFF layout=0x00000000
+   82.0s ime_switch fallback: VK_IME_ON and VK_DBE_HIRAGANA via the gated SendInput path
+   82.0s key_skipped vk-ime-on reason=foreground-lost
+   82.0s key_skipped vk-hiragana reason=foreground-lost
+   82.0s CHECK ime-activated-on-probe-thread FAIL :: layout=0x00000000 open_status=-1 conversion_mode=0xFFFFFFFFFFFFFFFF (hiragana = native|fullshape = 0x9)
+   82.0s driver_exception: ime-not-active
+   82.0s CHECK driver-run FAIL :: exception: ime-not-active
+   85.2s ime_restore open=-1 layout=0x00000000 (before 0x04110411)
+   85.2s CHECK ime-restored FAIL :: probe thread layout back to 0x04110411 and IME closed
+   85.8s exe_exit=1 keys_sent=0 driver_abort=foreground-lost
+   85.8s selftest_verdict=[SELFTEST F7: FAIL (7/20 asserted; blocked=0; end=timeout waiting for 'typed ka')]
+   85.9s CHECK ime-caret-bounds-logged FAIL :: exe EVT ime/caret-bounds lines=3 with a non-empty rectangle=3 distinct x positions=1 (expected >=2: the caret rectangle must move as the composition grows) last=x=148.7890625 y=260 w=2 h=60 scale=2.5
+   85.9s CHECK f7-selftest-programmatic-asserts-unaffected FAIL :: failed asserts=[script-completed,committed-text-on-original-identity,identity-index-shift,insert-committed,text-store-keystrokes,composition-uncommitted-in-model,composition-marked-range,marked-range-via-text-store,composition-replaced-in-place,composition-survives-insert-above,composition-committed-on-unmark,ime-calls-recorded,marked-text-in-commit-records] (expected to fail only: text-store-keystrokes,ime-calls-recorded because the real IME added calls) unexpected=[script-completed,committed-text-on-original-identity,identity-index-shift,insert-committed,composition-uncommitted-in-model,composition-marked-range,marked-range-via-text-store,composition-replaced-in-place,composition-survives-insert-above,composition-committed-on-unmark,marked-text-in-commit-records]
+   85.9s CHECK tsf-text-store-log-matches-live-composition FAIL :: tsf_edit marked lengths=[] live-observed lengths=[] missing=[]
+   85.9s CHECK model-state-edits-during-real-ime FAIL :: state-edit texts for Row 2 after the programmatic stage=[] expected exactly [NOT_FOUND?? | Row 2kana]: no model write while composing or on Escape; one write at commit; one write from the driver's restore
+   85.9s CHECK tsf-escape-and-commit-close-every-composition FAIL :: tsf_composition starts=0 ends=0 (every composition, committed or cancelled with Escape, must end)
+   85.9s CHECK input-gate-no-foreground-abort FAIL :: gated virtual-key events sent=0 abort=foreground-lost (any foreground change aborts the run; no keystroke may reach another application)
+   85.9s NATIVE_SUMMARY ime-F7 pass=1 fail=10 fail_not_automatable=0 not_run=0
+   85.9s --- exe stdout ---
+   85.9s EVT {"kind":"lifecycle","mono_ns":301975661113200,"node_id":"selftest","payload":{"fixture":"F7","phase":"start"},"seq":0}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976161953100,"node_id":"window","payload":{"phase":"root-appear"},"seq":1}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976164069900,"node_id":"F0000007-0000-4000-8000-000000000001","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":2}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976165213000,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":3}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976165488600,"node_id":"F0000007-0000-4000-8000-000000000003","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":4}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976165713700,"node_id":"F0000007-0000-4000-8000-000000000004","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":5}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976165958000,"node_id":"F0000007-0000-4000-8000-000000000005","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":6}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976166171300,"node_id":"F0000007-0000-4000-8000-000000000006","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":7}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976166363300,"node_id":"F0000007-0000-4000-8000-000000000007","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":8}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976166554500,"node_id":"F0000007-0000-4000-8000-000000000008","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":9}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976166769800,"node_id":"F0000007-0000-4000-8000-000000000009","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":10}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976166959700,"node_id":"F0000007-0000-4000-8000-000000000010","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":11}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976170469900,"node_id":"window","payload":{"height_px":1200,"phase":"ready","reduce_motion":false,"reduce_source":"default","scale":2.5,"width_px":1600},"seq":12}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976170700100,"node_id":"screen","payload":{"effect":"insert-above","gen":0,"key":"insert-above","phase":"task-start"},"seq":13}
+   85.9s EVT {"kind":"effect","mono_ns":301976170774200,"node_id":"screen","payload":{"key":"insert-above","phase":"engine-request"},"seq":14}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301976171552500,"node_id":"selftest","payload":{"name":"insert-above pending","phase":"stage"},"seq":15}
+   85.9s EVT {"kind":"focus","mono_ns":301977865999800,"node_id":"focus","payload":{"focused":"F0000007-0000-4000-8000-000000000002","source":"ax"},"seq":16}
+   85.9s EVT {"kind":"lifecycle","mono_ns":301977866759400,"node_id":"selftest","payload":{"name":"row2 focused by AX","phase":"stage"},"seq":17}
+   85.9s EVT {"kind":"ime","mono_ns":301977876885100,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":18}
+   85.9s EVT {"kind":"ime","mono_ns":301977877131000,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":19}
+   85.9s EVT {"kind":"ime","mono_ns":301977877266500,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":20}
+   85.9s SELFTEST-STAGES F7: insert-above pending@0.51s | row2 focused by AX@2.21s end-reason=timeout waiting for 'typed ka'
+   85.9s ASSERT F7 script-completed: FAIL stages=insert-above pending@0.51s | row2 focused by AX@2.21s
+   85.9s ASSERT F7 committed-text-on-original-identity: FAIL text=Row 2
+   85.9s ASSERT F7 identity-index-shift: FAIL index=1
+   85.9s ASSERT F7 focus-stays-on-identity: PASS focus=F0000007-0000-4000-8000-000000000002
+   85.9s ASSERT F7 insert-committed: FAIL top=Row 1
+   85.9s ASSERT F7 no-teardown: PASS row2 disappear events before window close=0 (teardown at close excluded: 0 incl. teardown)
+   85.9s ASSERT F7 text-store-keystrokes: FAIL replace calls=
+   85.9s ASSERT F7 composition-uncommitted-in-model: FAIL committed during composition=nil / nil
+   86.0s ASSERT F7 composition-marked-range: FAIL display=nil marked=nil
+   86.0s ASSERT F7 marked-range-via-text-store: FAIL store markedRange=nil
+   86.0s ASSERT F7 composition-replaced-in-place: FAIL display=nil marked=nil
+   86.0s ASSERT F7 composition-survives-insert-above: FAIL display=nil marked=nil
+   86.0s ASSERT F7 composition-committed-on-unmark: FAIL committed=nil marked=none
+   86.0s ASSERT F7 ime-calls-recorded: FAIL calls=
+   86.0s ASSERT F7 marked-text-in-commit-records: FAIL commits with marked text=0
+   86.0s ASSERT F7 initial-focus-matches-mac-oracle: PASS expected=none initial-events=0 focused=none first-focus-event-is-initial=false after-appears-before-tasks=true (Mac: List-first window none; VStack, LazyVStack, custom Layout: row 1)
+   86.0s ASSERT F7 invoke-does-not-move-focus: PASS ax-invokes=0 coalesced-focus-requests=0 offenders=none
+   86.0s ASSERT F7 renderer-no-violations: PASS thread_violations=0 host_panics=0
+   86.0s ASSERT F7 commits-accepted: PASS commits=3 errors=0 dropped-after-close=0
+   86.0s ASSERT F7 no-measure-or-draw-failures: PASS measure=0 draw=0 
+   86.0s SELFTEST F7: FAIL (7/20 asserted; blocked=0; end=timeout waiting for 'typed ka')
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017874379900,"node_id":"window","payload":{"phase":"closed"},"seq":21}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017874591300,"node_id":"window","payload":{"phase":"root-disappear","source":"host-window-close"},"seq":22}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017874765100,"node_id":"screen","payload":{"effect":"insert-above","key":"insert-above","phase":"task-cancel"},"seq":23}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017874992600,"node_id":"F0000007-0000-4000-8000-000000000001","payload":{"local":0,"phase":"disappear"},"seq":24}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017875198100,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":0,"phase":"disappear"},"seq":25}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017875442700,"node_id":"F0000007-0000-4000-8000-000000000003","payload":{"local":0,"phase":"disappear"},"seq":26}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017875677300,"node_id":"F0000007-0000-4000-8000-000000000004","payload":{"local":0,"phase":"disappear"},"seq":27}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017875898300,"node_id":"F0000007-0000-4000-8000-000000000005","payload":{"local":0,"phase":"disappear"},"seq":28}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017876061400,"node_id":"F0000007-0000-4000-8000-000000000006","payload":{"local":0,"phase":"disappear"},"seq":29}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017876222800,"node_id":"F0000007-0000-4000-8000-000000000007","payload":{"local":0,"phase":"disappear"},"seq":30}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017876379400,"node_id":"F0000007-0000-4000-8000-000000000008","payload":{"local":0,"phase":"disappear"},"seq":31}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017876528700,"node_id":"F0000007-0000-4000-8000-000000000009","payload":{"local":0,"phase":"disappear"},"seq":32}
+   86.0s EVT {"kind":"lifecycle","mono_ns":302017876678200,"node_id":"F0000007-0000-4000-8000-000000000010","payload":{"local":0,"phase":"disappear"},"seq":33}
+   86.0s --- exe stderr ---
+   86.0s [swiftright-render] SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) -> 1
+   86.0s [swiftright-render] tsf_enabled env=SWIFTRIGHT_IME_TSF
+   86.0s [swiftright-render] ime_subclass installed=1
+   86.0s [swiftright-render] paint pacing off (SWR_PAINT_PHASE_MS=0)
+   86.0s [swiftright-render] requested=640x480dip expected=1600x1200px initial-client=2560x1396px scale=2.5
+   86.0s [swiftright-render] window hwnd=0x2bb1248 style=0x4cf0000 exstyle=0x240100 (WS_EX_LAYERED=false WS_EX_TRANSPARENT=false WS_EX_NOREDIRECTIONBITMAP=true) scale=2.5 client=2560x1396px background=Opaque
+   86.0s [swiftright-render] modal start path: posted (WM_SWR_MODAL)
+   86.0s [swiftright-render] ime_msg msg=0x0282 wparam=0x2 lparam=0x0
+   86.0s [swiftright-render] ime_msg msg=0x0281 wparam=0x1 lparam=0xC000000F
+   86.0s [swiftright-render] ready metrics requested=640x480dip ready-client=1600x1200px scale=2.5 changed_since_initial=false
+   86.0s [swiftright-render] ax publication policy: off=false min_interval_ms=100
+   86.0s [swiftright-render] tsf_advise_sink mask=0x1F
+   86.0s [swiftright-render] tsf_ready hwnd=0x2BB1248
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] tsf_associate node=61 hr=0x00000000
+   86.0s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+   86.0s [swiftright-render] ime_msg msg=0x0282 wparam=0x1 lparam=0x0
+   86.0s [swiftright-render] ime_msg msg=0x0281 wparam=0x0 lparam=0xC000000F
+   86.0s [swiftright-render] ime_msg msg=0x0282 wparam=0x2 lparam=0x0
+   86.0s [swiftright-render] ime_msg msg=0x0281 wparam=0x1 lparam=0xC000000F
+   86.0s [swiftright-render] ime_msg msg=0x0282 wparam=0x1 lparam=0x0
+   86.0s [swiftright-render] ime_msg msg=0x0281 wparam=0x0 lparam=0xC000000F
+   86.0s [swiftright-render] tsf_dissociate
+   86.0s [swiftright-render] tsf_unadvise_sink
+   86.0s [swiftright-render] tsf_teardown
+   86.0s [swiftright-render] shutdown paints=2501 paints_while_inactive=7 drains=2505 ticks_delivered=2499 events_pushed=2 reentry_refused=0 post_close_drains=2 post_close_timeouts=1
+   86.0s [swiftright-render] phases commit[n=3 mean_us=88 max_us=117] tree_commit[n=3 mean_us=85 max_us=112] paint_root[n=2501 mean_us=89 max_us=16928] present[n=2 mean_us=495 max_us=648] host_tick[n=2499 mean_us=39 max_us=2210] host_drain[n=2503 mean_us=4 max_us=245] frame[n=2499 mean_us=1329 max_us=46944] ime_cb[n=22 mean_us=27 max_us=203] paint_start_after_edge[n=0 mean_us=0 max_us=0] pacing[phase_us=0 period_us=0 edges=0 posted=0 skipped_pending=0 expired=0 swallowed=0 passed_stale=0 no_wait_edges=0]
+   86.0s [swiftright-render] memory rust_live_bytes=1206441 rust_allocs=172500 private_bytes=199503872 working_set=119263232 ax_publishes=2 ax_throttled=0 ax_rethrottled=0

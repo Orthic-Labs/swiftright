@@ -1,0 +1,205 @@
+ARTIFACT base=D:\Claude\swiftright\.work\sr0-ime45\src exe_sha256=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 dll_sha256=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7
+ARTIFACT_OK
+registered=SR0N-ime-f7live-plain-plain-a at=2026-10-23T05:06:55.2210139+05:30
+state=Ready last_result=0
+deleted=SR0N-ime-f7live-plain-plain-a exists_after=False
+ARTIFACT base=D:\Claude\swiftright\.work\sr0-ime45\src exe_sha256=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 dll_sha256=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 class=native check=ime-f7live-plain tag=plain-a
+    0.2s host=BOGUS-DELL user=adrds session=1 fixture=F7live started=2026-10-23T05:06:56.9793618+05:30
+    0.3s ARTIFACTS exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 renderer=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 expect_exe=87B8CB27CE6730E56681FAC3EA22ED3DFB859B3DDDB697C339318F4CE60EB374 expect_dll=E44077E03F9F94ADF4B38783B7C504740F7B8CBF445E9D75942B658A73687DF7 match=True
+    0.4s CHECK ime-installed PASS :: tip_registered=True user_has_tip=True (want 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}) user_tips=[0409:00000409 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}] hkls_0411=[0x04110411]
+    1.0s fixture=F7 pid=65968 window_hwnd=11012302 polls=2 exited_early=False dpi=240
+    2.6s probe_thread=63668 layout_before=0x04110411 ja_hkl=0x04110411 input_struct_size=40
+    3.2s focus[Row 2]=ok attempt=0
+    3.5s key setup-k vk=0x4B mods= delivered fg_ok=true
+    3.8s key setup-a vk=0x41 mods= delivered fg_ok=true
+    3.8s wait_value[Row 2]=Row 2ka ok ms=7
+    3.9s hook_armed=True waited_ms=91
+    3.9s CHECK precondition-row2 PASS :: value=[Row 2ka] release hook armed (exe EVT hook/armed)=True (F7live: no programmatic composition ran)
+    4.3s key plain-key vk=0x58 mods= delivered fg_ok=true
+    4.6s key plain-key vk=0x59 mods= delivered fg_ok=true
+    5.0s key plain-key vk=0x5A mods= delivered fg_ok=true
+    5.9s CHECK tsf-fallback-us-layout-types-plain-text PASS :: layout=0x411 value=[Row 2kaxyz] expected=[Row 2kaxyz]
+    6.8s key plain-key-ja-closed vk=0x58 mods= delivered fg_ok=true
+    7.2s key plain-key-ja-closed vk=0x59 mods= delivered fg_ok=true
+    7.6s key plain-key-ja-closed vk=0x5A mods= delivered fg_ok=true
+    8.5s CHECK tsf-fallback-japanese-layout-ime-closed-types-plain-text PASS :: layout=0x411 open_status=0 value=[Row 2kaxyzxyz] expected=[Row 2kaxyzxyz]
+    8.5s CHECK tsf-fallback-no-composition-without-ime PASS :: tsf_composition starts while plain typing=0
+    8.5s driver_exception: plain-text-done
+    8.7s ime_restore open=0 layout=0x04110411 (before 0x04110411)
+    8.7s CHECK ime-restored PASS :: probe thread layout back to 0x04110411 and IME closed
+    8.7s close_window=WM_CLOSE posted=True
+    9.3s exe_exit=1 keys_sent=8 driver_abort=none
+    9.3s selftest_verdict=[SELFTEST F7: FAIL (6/10 asserted; blocked=0; end=window-closed)]
+    9.3s CHECK ime-caret-bounds-logged PASS :: exe EVT ime/caret-bounds lines=12 with a non-empty rectangle=12 distinct x positions=9 (expected >=2: the caret rectangle must move as the composition grows) last=x=300.625 y=260 w=2 h=60 scale=2.5
+    9.3s CHECK f7live-selftest-verdict FAIL :: failed asserts=[script-completed,insert-committed,identity-index-shift,release-hook-fired] verdict=[SELFTEST F7: FAIL (6/10 asserted; blocked=0; end=window-closed)] (live variant: insert-committed, identity-index-shift, no-teardown, release-hook-fired)
+    9.4s CHECK f7live-hook-evidence-recorded FAIL :: release hook EVT: key= source= display=[] marked=
+    9.4s CHECK input-gate-no-foreground-abort PASS :: gated virtual-key events sent=8 abort=none (any foreground change aborts the run; no keystroke may reach another application)
+    9.4s NATIVE_SUMMARY ime-F7live pass=8 fail=2 fail_not_automatable=0 not_run=0
+    9.4s --- exe stdout ---
+    9.4s EVT {"kind":"lifecycle","mono_ns":313186823047300,"node_id":"selftest","payload":{"fixture":"F7","phase":"start"},"seq":0}
+    9.4s EVT {"kind":"hook","mono_ns":313186824013800,"node_id":"release-hook","payload":{"event":"Local\\SR0_RELEASE_HOOK","file":"none","phase":"configured"},"seq":1}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187265808600,"node_id":"window","payload":{"phase":"root-appear"},"seq":2}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187267548200,"node_id":"F0000007-0000-4000-8000-000000000001","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":3}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187268250300,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":4}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187268458000,"node_id":"F0000007-0000-4000-8000-000000000003","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":5}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187268644400,"node_id":"F0000007-0000-4000-8000-000000000004","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":6}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187268888900,"node_id":"F0000007-0000-4000-8000-000000000005","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":7}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187269067300,"node_id":"F0000007-0000-4000-8000-000000000006","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":8}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187269236500,"node_id":"F0000007-0000-4000-8000-000000000007","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":9}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187269416100,"node_id":"F0000007-0000-4000-8000-000000000008","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":10}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187269599100,"node_id":"F0000007-0000-4000-8000-000000000009","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":11}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187269782900,"node_id":"F0000007-0000-4000-8000-000000000010","payload":{"controls":["field"],"local":0,"phase":"appear"},"seq":12}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187273298800,"node_id":"window","payload":{"height_px":1200,"phase":"ready","reduce_motion":false,"reduce_source":"default","scale":2.5,"width_px":1600},"seq":13}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187273549500,"node_id":"screen","payload":{"effect":"insert-above","gen":0,"key":"insert-above","phase":"task-start"},"seq":14}
+    9.4s EVT {"kind":"effect","mono_ns":313187273621200,"node_id":"screen","payload":{"key":"insert-above","phase":"engine-request"},"seq":15}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313187274469700,"node_id":"selftest","payload":{"name":"insert-above pending","phase":"stage"},"seq":16}
+    9.4s EVT {"kind":"focus","mono_ns":313189085050200,"node_id":"focus","payload":{"focused":"F0000007-0000-4000-8000-000000000002","source":"ax"},"seq":17}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313189085758200,"node_id":"selftest","payload":{"name":"row2 focused by AX","phase":"stage"},"seq":18}
+    9.4s EVT {"kind":"ime","mono_ns":313189091900300,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":19}
+    9.4s EVT {"kind":"ime","mono_ns":313189092136300,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":20}
+    9.4s EVT {"kind":"ime","mono_ns":313189092253400,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":21}
+    9.4s EVT {"kind":"ime","mono_ns":313189600778900,"node_id":"caret-bounds","payload":{"end":5,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":5,"w":2,"x":148.7890625,"y":260},"seq":22}
+    9.4s EVT {"kind":"input","mono_ns":313189602278300,"node_id":"row 2","payload":{"inserted":"k","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":23}
+    9.4s EVT {"kind":"state","mono_ns":313189602671000,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2k"},"seq":24}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313189602763500,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":1,"phase":"local-edit"},"seq":25}
+    9.4s EVT {"kind":"ime","mono_ns":313189607806000,"node_id":"caret-bounds","payload":{"end":6,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":6,"w":2,"x":168.671875,"y":260},"seq":26}
+    9.4s EVT {"kind":"input","mono_ns":313189918913500,"node_id":"row 2","payload":{"inserted":"a","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":27}
+    9.4s EVT {"kind":"state","mono_ns":313189919167800,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2ka"},"seq":28}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313189919225200,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":2,"phase":"local-edit"},"seq":29}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313189920026600,"node_id":"selftest","payload":{"name":"typed ka","phase":"stage"},"seq":30}
+    9.4s EVT {"kind":"hook","mono_ns":313189920096200,"node_id":"release-hook","payload":{"phase":"armed"},"seq":31}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313189920140800,"node_id":"selftest","payload":{"name":"armed: waiting for the release hook","phase":"stage"},"seq":32}
+    9.4s EVT {"kind":"ime","mono_ns":313189923750500,"node_id":"caret-bounds","payload":{"end":7,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":7,"w":2,"x":189.0234375,"y":260},"seq":33}
+    9.4s EVT {"kind":"input","mono_ns":313190334998500,"node_id":"row 2","payload":{"inserted":"x","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":34}
+    9.4s EVT {"kind":"state","mono_ns":313190335278200,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kax"},"seq":35}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313190335334500,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":3,"phase":"local-edit"},"seq":36}
+    9.4s EVT {"kind":"ime","mono_ns":313190340153900,"node_id":"caret-bounds","payload":{"end":8,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":8,"w":2,"x":207.3828125,"y":260},"seq":37}
+    9.4s EVT {"kind":"input","mono_ns":313190690250100,"node_id":"row 2","payload":{"inserted":"y","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":38}
+    9.4s EVT {"kind":"state","mono_ns":313190690532200,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kaxy"},"seq":39}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313190690588300,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":4,"phase":"local-edit"},"seq":40}
+    9.4s EVT {"kind":"ime","mono_ns":313190708822600,"node_id":"caret-bounds","payload":{"end":9,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":9,"w":2,"x":226.73828125,"y":260},"seq":41}
+    9.4s EVT {"kind":"input","mono_ns":313191023764900,"node_id":"row 2","payload":{"inserted":"z","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":42}
+    9.4s EVT {"kind":"state","mono_ns":313191024200100,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kaxyz"},"seq":43}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313191024274700,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":5,"phase":"local-edit"},"seq":44}
+    9.4s EVT {"kind":"ime","mono_ns":313191041238700,"node_id":"caret-bounds","payload":{"end":10,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":10,"w":2,"x":244.82421875,"y":260},"seq":45}
+    9.4s EVT {"kind":"input","mono_ns":313192833886900,"node_id":"row 2","payload":{"inserted":"x","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":46}
+    9.4s EVT {"kind":"state","mono_ns":313192834150300,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kaxyzx"},"seq":47}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313192834204300,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":6,"phase":"local-edit"},"seq":48}
+    9.4s EVT {"kind":"ime","mono_ns":313192840241300,"node_id":"caret-bounds","payload":{"end":11,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":11,"w":2,"x":263.18359375,"y":260},"seq":49}
+    9.4s EVT {"kind":"input","mono_ns":313193205570200,"node_id":"row 2","payload":{"inserted":"y","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":50}
+    9.4s EVT {"kind":"state","mono_ns":313193205862100,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kaxyzxy"},"seq":51}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313193205913200,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":7,"phase":"local-edit"},"seq":52}
+    9.4s EVT {"kind":"ime","mono_ns":313193208022300,"node_id":"caret-bounds","payload":{"end":12,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":12,"w":2,"x":282.5390625,"y":260},"seq":53}
+    9.4s EVT {"kind":"input","mono_ns":313193563767200,"node_id":"row 2","payload":{"inserted":"z","op":"text-store-replace","row":"F0000007-0000-4000-8000-000000000002"},"seq":54}
+    9.4s EVT {"kind":"state","mono_ns":313193564021000,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"op":"edit","text":"Row 2kaxyzxyz"},"seq":55}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313193564070800,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":8,"phase":"local-edit"},"seq":56}
+    9.4s EVT {"kind":"ime","mono_ns":313193574158500,"node_id":"caret-bounds","payload":{"end":13,"h":60,"node":61,"row":"F0000007-0000-4000-8000-000000000002","scale":2.5,"start":13,"w":2,"x":300.625,"y":260},"seq":57}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084439500,"node_id":"window","payload":{"phase":"closed"},"seq":58}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084578800,"node_id":"window","payload":{"phase":"root-disappear","source":"host-window-close"},"seq":59}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084673300,"node_id":"screen","payload":{"effect":"insert-above","key":"insert-above","phase":"task-cancel"},"seq":60}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084764500,"node_id":"F0000007-0000-4000-8000-000000000001","payload":{"local":0,"phase":"disappear"},"seq":61}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084859500,"node_id":"F0000007-0000-4000-8000-000000000002","payload":{"local":8,"phase":"disappear"},"seq":62}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195084974300,"node_id":"F0000007-0000-4000-8000-000000000003","payload":{"local":0,"phase":"disappear"},"seq":63}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085053300,"node_id":"F0000007-0000-4000-8000-000000000004","payload":{"local":0,"phase":"disappear"},"seq":64}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085129400,"node_id":"F0000007-0000-4000-8000-000000000005","payload":{"local":0,"phase":"disappear"},"seq":65}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085198800,"node_id":"F0000007-0000-4000-8000-000000000006","payload":{"local":0,"phase":"disappear"},"seq":66}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085267800,"node_id":"F0000007-0000-4000-8000-000000000007","payload":{"local":0,"phase":"disappear"},"seq":67}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085346000,"node_id":"F0000007-0000-4000-8000-000000000008","payload":{"local":0,"phase":"disappear"},"seq":68}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085419600,"node_id":"F0000007-0000-4000-8000-000000000009","payload":{"local":0,"phase":"disappear"},"seq":69}
+    9.4s EVT {"kind":"lifecycle","mono_ns":313195085569700,"node_id":"F0000007-0000-4000-8000-000000000010","payload":{"local":0,"phase":"disappear"},"seq":70}
+    9.4s SELFTEST-STAGES F7: insert-above pending@0.45s | row2 focused by AX@2.26s | typed ka@3.10s | armed: waiting for the release hook@3.10s end-reason=window-closed
+    9.4s ASSERT F7 script-completed: FAIL stages=insert-above pending@0.45s | row2 focused by AX@2.26s | typed ka@3.10s | armed: waiting for the release hook@3.10s
+    9.4s ASSERT F7 insert-committed: FAIL top=Row 1
+    9.4s ASSERT F7 identity-index-shift: FAIL index=1
+    9.4s ASSERT F7 no-teardown: PASS row2 disappear events before window close=0
+    9.4s ASSERT F7 release-hook-fired: FAIL firings=0 releases=0
+    9.4s OBSERVE F7 live-composition-text: row2 text=Row 2kaxyzxyz (real IME; composition state at release is in the EVT hook line)
+    9.4s ASSERT F7 initial-focus-matches-mac-oracle: PASS expected=none initial-events=0 focused=none first-focus-event-is-initial=false after-appears-before-tasks=true (Mac: List-first window none; VStack, LazyVStack, custom Layout: row 1)
+    9.4s ASSERT F7 invoke-does-not-move-focus: PASS ax-invokes=0 coalesced-focus-requests=0 offenders=none
+    9.4s ASSERT F7 renderer-no-violations: PASS thread_violations=0 host_panics=0
+    9.4s ASSERT F7 commits-accepted: PASS commits=11 errors=0 dropped-after-close=0
+    9.4s ASSERT F7 no-measure-or-draw-failures: PASS measure=0 draw=0 
+    9.4s SELFTEST F7: FAIL (6/10 asserted; blocked=0; end=window-closed)
+    9.4s --- exe stderr ---
+    9.4s [swiftright-render] SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) -> 1
+    9.4s [swiftright-render] tsf_enabled env=SWIFTRIGHT_IME_TSF
+    9.4s [swiftright-render] ime_subclass installed=1
+    9.4s [swiftright-render] paint pacing off (SWR_PAINT_PHASE_MS=0)
+    9.4s [swiftright-render] requested=640x480dip expected=1600x1200px initial-client=2560x1396px scale=2.5
+    9.4s [swiftright-render] window hwnd=0xa808ce style=0x4cf0000 exstyle=0x240100 (WS_EX_LAYERED=false WS_EX_TRANSPARENT=false WS_EX_NOREDIRECTIONBITMAP=true) scale=2.5 client=2560x1396px background=Opaque
+    9.4s [swiftright-render] modal start path: posted (WM_SWR_MODAL)
+    9.4s [swiftright-render] ime_msg msg=0x0282 wparam=0x2 lparam=0x0
+    9.4s [swiftright-render] ime_msg msg=0x0281 wparam=0x1 lparam=0xC000000F
+    9.4s [swiftright-render] ready metrics requested=640x480dip ready-client=1600x1200px scale=2.5 changed_since_initial=false
+    9.4s [swiftright-render] ax publication policy: off=false min_interval_ms=100
+    9.4s [swiftright-render] tsf_advise_sink mask=0x1F
+    9.4s [swiftright-render] tsf_ready hwnd=0xA808CE
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_associate node=61 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=5,5 rect=1076,768,1079,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_ui_element event=open id=0 candidate_list=true
+    9.4s [swiftright-render] ime_cand event=open got=0 form_style=0 form_pt=0,0 form_rc=0,0,0,0 cand_windows=[Zed::Window@912,436,2544,1724] caret=1076,768,2,60
+    9.4s [swiftright-render] tsf_ui_element event=end id=0
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=5 new_len=6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=6,6 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=6,6 rect=1096,768,1099,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=6 new_len=7 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=7,7 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=7,7 rect=1117,768,1120,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=7 new_len=8 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=8,8 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=8,8 rect=1135,768,1138,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=8 new_len=9 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=9,9 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=9,9 rect=1154,768,1157,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=9 new_len=10 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=10,10 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=10,10 rect=1172,768,1175,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=10 new_len=11 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=11,11 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=11,11 rect=1191,768,1194,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=11 new_len=12 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=12,12 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=12,12 rect=1210,768,1213,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_text_change old_len=12 new_len=13 hr=0x00000000
+    9.4s [swiftright-render] tsf_lock granted flags=0x2 hr=0x00000000
+    9.4s [swiftright-render] tsf_selection_change sel=13,13 hr=0x00000000
+    9.4s [swiftright-render] tsf_get_text_ext acp=13,13 rect=1228,768,1231,828
+    9.4s [swiftright-render] tsf_lock granted flags=0x6 hr=0x00000000
+    9.4s [swiftright-render] ime_msg msg=0x0282 wparam=0x1 lparam=0x0
+    9.4s [swiftright-render] ime_msg msg=0x0281 wparam=0x0 lparam=0xC000000F
+    9.4s [swiftright-render] tsf_dissociate
+    9.4s [swiftright-render] tsf_unadvise_sink
+    9.4s [swiftright-render] tsf_teardown
+    9.4s [swiftright-render] shutdown paints=470 paints_while_inactive=2 drains=490 ticks_delivered=468 events_pushed=18 reentry_refused=0 post_close_drains=1 post_close_timeouts=0
+    9.4s [swiftright-render] phases commit[n=11 mean_us=79 max_us=140] tree_commit[n=11 mean_us=76 max_us=136] paint_root[n=470 mean_us=70 max_us=1208] present[n=10 mean_us=234 max_us=675] host_tick[n=468 mean_us=21 max_us=166] host_drain[n=489 mean_us=4 max_us=193] frame[n=468 mean_us=637 max_us=14187] ime_cb[n=103 mean_us=122 max_us=1576] paint_start_after_edge[n=0 mean_us=0 max_us=0] pacing[phase_us=0 period_us=0 edges=0 posted=0 skipped_pending=0 expired=0 swallowed=0 passed_stale=0 no_wait_edges=0]
+    9.4s [swiftright-render] memory rust_live_bytes=1401859 rust_allocs=34797 private_bytes=196976640 working_set=119238656 ax_publishes=10 ax_throttled=0 ax_rethrottled=0
