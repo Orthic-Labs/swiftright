@@ -14,6 +14,11 @@ on:
       - "factory/tests/**"
       - ".github/workflows/swift-host-tests.yml"
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "One cold run that writes the build cache (owner-approved seeding only, proposal 14 item 8). Off: a cache miss stops the job before it compiles."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,7 +30,7 @@ concurrency:
 jobs:
   swift-mac:
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,16 +39,40 @@ jobs:
             probes/sr0-s/fresh-runtime
           sparse-checkout-cone-mode: true
           fetch-depth: 1
+      - name: Restore the Swift build cache
+        id: swift-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: swiftright-swift-build-macos-swift-6.4.0-${{ hashFiles('packages/SwiftRightHost/Package.resolved', 'packages/SwiftRightHost/Package.swift', 'probes/sr0-s/fresh-runtime/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            swiftright-swift-build-macos-swift-6.4.0-${{ hashFiles('packages/SwiftRightHost/Package.resolved', 'packages/SwiftRightHost/Package.swift', 'probes/sr0-s/fresh-runtime/Package.swift') }}-
+      - name: Stop on a cache miss (D15)
+        if: ${{ !inputs.seed && steps.swift-cache.outputs.cache-matched-key == '' }}
+        shell: bash
+        run: |
+          echo "::error::Build cache miss: no .build was restored (key prefix swiftright-swift-build-macos-swift-6.4.0-<Package files>). Nothing was compiled. Seeding needs the owner's approval (orthic#36, proposal 14 item 8); then run this workflow by hand with seed=true."
+          exit 1
       - name: Toolchain
         run: swift --version
       - name: swift test (SwiftRightHost, macOS)
         run: swift test --package-path packages/SwiftRightHost
       - name: swift test (fresh-runtime, macOS)
         run: swift test --package-path probes/sr0-s/fresh-runtime
+      - name: Save the Swift build cache
+        if: ${{ github.ref == 'refs/heads/master' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
 
   swift-windows:
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -57,6 +86,22 @@ jobs:
             probes/sr0-s/fresh-runtime
           sparse-checkout-cone-mode: true
           fetch-depth: 1
+      - name: Restore the Swift build cache
+        id: swift-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: swiftright-swift-build-windows-swift-6.4.0-${{ hashFiles('packages/SwiftRightHost/Package.resolved', 'packages/SwiftRightHost/Package.swift', 'probes/sr0-s/fresh-runtime/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            swiftright-swift-build-windows-swift-6.4.0-${{ hashFiles('packages/SwiftRightHost/Package.resolved', 'packages/SwiftRightHost/Package.swift', 'probes/sr0-s/fresh-runtime/Package.swift') }}-
+      - name: Stop on a cache miss (D15)
+        if: ${{ !inputs.seed && steps.swift-cache.outputs.cache-matched-key == '' }}
+        shell: bash
+        run: |
+          echo "::error::Build cache miss: no .build was restored (key prefix swiftright-swift-build-windows-swift-6.4.0-<Package files>). Nothing was compiled. Seeding needs the owner's approval (orthic#36, proposal 14 item 8); then run this workflow by hand with seed=true."
+          exit 1
       - name: Install Swift 6.4.0 (swift.org release installer, sha256 pinned as in scripts/release/windows-candidate.ps1)
         shell: pwsh
         run: |
@@ -96,6 +141,14 @@ jobs:
         run: swift test --package-path packages/SwiftRightHost
       - name: swift test (fresh-runtime, Windows)
         run: swift test --package-path probes/sr0-s/fresh-runtime
+      - name: Save the Swift build cache
+        if: ${{ github.ref == 'refs/heads/master' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
 
   python-tests:
     runs-on: ubuntu-24.04
