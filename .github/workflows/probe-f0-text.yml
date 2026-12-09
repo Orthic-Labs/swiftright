@@ -11,6 +11,11 @@ on:
       - "probes/f0-text-facts/**"
       - ".github/workflows/probe-f0-text.yml"
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "One cold run that writes the build cache (owner-approved seeding only, proposal 14 item 8). Off: a cache miss stops the job before it compiles."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ concurrency:
 jobs:
   probe:
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
@@ -37,6 +42,16 @@ jobs:
           workspaces: |
             probes/f0-text-facts -> target
           cache-on-failure: true
+      - name: Stop on a cache miss (D15)
+        if: ${{ !inputs.seed }}
+        shell: pwsh
+        working-directory: probes/f0-text-facts
+        run: |
+          if (-not (Test-Path target)) {
+            Write-Host "::error::Build cache miss: no compiled target was restored for probes/f0-text-facts (rust-cache, key for this job, OS, toolchain and Cargo.lock). Nothing was compiled. Seeding needs the owner's approval (orthic#36, proposal 14 item 8); then run this workflow by hand with seed=true."
+            exit 1
+          }
+          Write-Host "build cache restored: $((Get-ChildItem target -Recurse -File | Measure-Object).Count) files under target"
       - name: Toolchain
         run: |
           rustc --version
