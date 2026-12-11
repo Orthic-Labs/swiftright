@@ -58,7 +58,7 @@ Consequences already recorded elsewhere in this contract: RULE 2 and RULE 1 are 
 | Component | Owner | Role | Interface |
 |---|---|---|---|
 | `@rightkit/release` (`right-release`) | RightKit | MSIX build/sign, DMG, notarization, App Installer file, seal, hardening, QA gate, `install-app`, ownership check | Pinned `0.2.162` exact (`package.json:10`, `examples/SliceApp/package.json:8`); installed copy reads `0.2.162` |
-| `right-git` | RightKit | Managed `ci.yml`, `release-candidate.yml`, `.rightgit.json` | `compile: github-actions-only`, windows-2025 + xcode-27, Node 26.8.1, pnpm 11.24.0 |
+| `right-git` | RightKit | Managed `ci.yml`, `release-candidate.yml`, `.rightgit.json` | `compile: github-actions-only`, windows-2025 + xcode-27, Node 26.15.0, pnpm 12.29.0 |
 | `.github/workflows/release-candidate.yml` | right-git generated | DAG in 4.1 | `admission` runs on `macos-15` (`:46`) |
 | `scripts/release/candidate.mjs` (65 lines) | SwiftRight | `admit` (`:25-42`), `summary` (`:43-58`), `build`/`check` (`:59-64`) | Needs `GITHUB_ACTIONS=true` (`:14`); refuses `RIGHT_GIT_PUBLISH=true` (`:40`); dispatches on `process.platform`, not `RIGHT_GIT_RELEASE_PLATFORM` (`:60-64`) |
 | `scripts/release/windows-candidate.ps1` (159 lines) | SwiftRight | `build`: installs Swift 6.4.0 from swift.org with a pinned sha256 (`:17-19`), builds, stages with the tuple 13 renderer (`:92`), writes `swift-package.ci.json` (`:88`), packs the UNSIGNED MSIX; `check`: re-reads hash vs seal, identity (hard-coded `OrthicLabs.SliceApp`, `0.1.0.0`, x64 at `:152`), renderer vs pin | MSIX path hard-coded `SliceApp_0.1.0.0_x64.msix` (`:15`). Header says signing "is not provisioned yet" (`:6`) and the check text says "tuple 12 pin" (`:155`): both stale |

@@ -172,7 +172,7 @@ jobs:
         # Full validation stays on one declared runner; prefer configured
         # Windows when available, otherwise preserve first configured OS.
         os: ["windows-2025"]
-        node: ["26.8.1"]
+        node: ["26.15.0"]
     runs-on: ${{ matrix.os }}
     concurrency:
       group: ${{ github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && format('{0}-main-{1}-{2}', github.workflow, matrix.os, matrix.node) || format('{0}-{1}-{2}-{3}-{4}', github.workflow, github.run_id, github.run_attempt, matrix.os, matrix.node) }}
@@ -247,7 +247,7 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
         with:
-          version: 11.24.0
+          version: 12.29.0
       - run: pnpm install --frozen-lockfile
       - name: Print pnpm-lock.yaml patch when the lockfile is stale
         if: failure()
