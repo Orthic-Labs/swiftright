@@ -42,3 +42,7 @@ rightkit-logs = { version = "=0.3.0", default-features = false }
 ttf-parser = "=0.25.1"
 
 [workspace]
+
+[profile.release]
+panic = "unwind"
+strip = "symbols"
