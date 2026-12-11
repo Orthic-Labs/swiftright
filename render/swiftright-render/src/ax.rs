@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use accesskit::{
-    Action, ActionData, ActionHandler, ActionRequest, ActivationHandler, Live, Node, NodeId, Orientation, Rect, Role,
-    TextDirection, TextPosition, TextSelection, Toggled, TreeId, TreeInfo, TreeUpdate,
+    Action, ActionData, ActionHandler, ActionRequest, ActivationHandler, Live, Node, NodeId,
+    Orientation, Rect, Role, TextDirection, TextPosition, TextSelection, Toggled, TreeId, TreeInfo,
+    TreeUpdate,
 };
 
 use crate::abi::*;
@@ -122,24 +123,38 @@ pub fn set_cand(c: Option<AxCand>) -> bool {
 /// The stored popup row rectangles as `(x, y, w, h)` window-client px; None while no list is shown.
 pub fn cand_rows() -> Option<Vec<(f64, f64, f64, f64)>> {
     let g = CAND.lock().unwrap_or_else(|e| e.into_inner());
-    g.as_ref().map(|c| c.rows.iter().map(|r| (r[0] as f64, r[1] as f64, r[2] as f64, r[3] as f64)).collect())
+    g.as_ref().map(|c| {
+        c.rows
+            .iter()
+            .map(|r| (r[0] as f64, r[1] as f64, r[2] as f64, r[3] as f64))
+            .collect()
+    })
 }
 
 fn cand_overlay_fits(s: &AxShared) -> bool {
-    !s.nodes.iter().any(|n| n.id >= CAND_ID_BASE || n.runs.iter().any(|r| r.id >= CAND_ID_BASE))
+    !s.nodes
+        .iter()
+        .any(|n| n.id >= CAND_ID_BASE || n.runs.iter().any(|r| r.id >= CAND_ID_BASE))
 }
 
 /// "<candidate>, i of n" for the selected row (absolute index + 1 of the total); empty when the selection is not on this page.
 pub fn cand_live_text(c: &AxCand) -> String {
     let st = &c.state;
     match st.selected_row() {
-        Some(r) => format!("{}, {} of {}", st.strings[r], st.selection + 1, cand_total(st)),
+        Some(r) => format!(
+            "{}, {} of {}",
+            st.strings[r],
+            st.selection + 1,
+            cand_total(st)
+        ),
         None => String::new(),
     }
 }
 
 fn cand_total(st: &crate::cand::CandState) -> usize {
-    (st.count as usize).max(st.first_on_page() + st.rows()).max(st.selection + 1)
+    (st.count as usize)
+        .max(st.first_on_page() + st.rows())
+        .max(st.selection + 1)
 }
 
 fn cand_nodes(c: &AxCand, nodes: &mut Vec<(NodeId, Node)>) {
@@ -226,7 +241,11 @@ pub fn build_tree_with(s: &AxShared, cand: Option<&AxCand>) -> TreeUpdate {
         kids.entry(n.parent).or_default().push(NodeId(n.id));
     }
     if cand.is_some() {
-        let host = if s.focus != 0 && s.nodes.iter().any(|n| n.id == s.focus) { s.focus } else { 0 };
+        let host = if s.focus != 0 && s.nodes.iter().any(|n| n.id == s.focus) {
+            s.focus
+        } else {
+            0
+        };
         kids.entry(host).or_default().push(CAND_LIST_ID);
     }
     root.set_children(kids.remove(&0).unwrap_or_default());
@@ -283,8 +302,15 @@ pub fn build_tree_with(s: &AxShared, cand: Option<&AxCand>) -> TreeUpdate {
             // accesskit_consumer node.rs `label_comes_from_value` is true for Role::Label, and
             // accesskit_windows `name()` then writes the VALUE as UIA Name. The bridge's text
             // is the label, so a static text without a value publishes its label as the value.
-            node.set_value(if n.value.is_empty() { n.label.to_string() } else { n.value.to_string() });
-        } else if let Some(v) = x.map(|x| &x.value).filter(|v| !v.is_empty() && n.role != ROLE_TEXT_FIELD) {
+            node.set_value(if n.value.is_empty() {
+                n.label.to_string()
+            } else {
+                n.value.to_string()
+            });
+        } else if let Some(v) = x
+            .map(|x| &x.value)
+            .filter(|v| !v.is_empty() && n.role != ROLE_TEXT_FIELD)
+        {
             // Rev 0.13: an accessibilityValue on any other element is its UIA Value (the node's own value is replaced; a text
             // field's value is its text and stays).
             node.set_value(v.to_string());
@@ -313,7 +339,11 @@ pub fn build_tree_with(s: &AxShared, cand: Option<&AxCand>) -> TreeUpdate {
                 node.set_description(desc.join(", "));
             }
             if role == Role::Heading {
-                let level = if x.heading_level == 0 { DEFAULT_HEADING_LEVEL } else { x.heading_level };
+                let level = if x.heading_level == 0 {
+                    DEFAULT_HEADING_LEVEL
+                } else {
+                    x.heading_level
+                };
                 node.set_level(level as usize - 1);
             }
         }
@@ -366,8 +396,14 @@ pub fn build_tree_with(s: &AxShared, cand: Option<&AxCand>) -> TreeUpdate {
         node.set_children(children);
         if let Some((ar, ac, fr, fc)) = n.sel {
             node.set_text_selection(TextSelection {
-                anchor: TextPosition { node: NodeId(ar), character_index: ac as usize },
-                focus: TextPosition { node: NodeId(fr), character_index: fc as usize },
+                anchor: TextPosition {
+                    node: NodeId(ar),
+                    character_index: ac as usize,
+                },
+                focus: TextPosition {
+                    node: NodeId(fr),
+                    character_index: fc as usize,
+                },
             });
         }
         nodes.push((NodeId(n.id), node));
@@ -426,14 +462,22 @@ impl ActionHandler for Actions {
                 for n in &s.nodes {
                     if n.id == target {
                         // Rev 0.6: a disabled node accepts no action.
-                        let actions = if n.flags & SEM_DISABLED != 0 { 0 } else { n.actions };
+                        let actions = if n.flags & SEM_DISABLED != 0 {
+                            0
+                        } else {
+                            n.actions
+                        };
                         found = Some((n.id, actions, None::<usize>, s.window, s.version));
                         break;
                     }
                     let mut base = 0usize;
                     for r in n.runs.iter() {
                         if r.id == target {
-                            let actions = if n.flags & SEM_DISABLED != 0 { 0 } else { n.actions };
+                            let actions = if n.flags & SEM_DISABLED != 0 {
+                                0
+                            } else {
+                                n.actions
+                            };
                             found = Some((n.id, actions, Some(base), s.window, s.version));
                             break;
                         }
@@ -490,7 +534,9 @@ impl ActionHandler for Actions {
 /// Character index within the owning node's value for (run node id, index in run).
 fn global_char(node: u64, run_id: u64, idx: usize) -> usize {
     let s = lock_ax();
-    let Some(n) = s.nodes.iter().find(|n| n.id == node) else { return 0 };
+    let Some(n) = s.nodes.iter().find(|n| n.id == node) else {
+        return 0;
+    };
     let mut base = 0usize;
     for r in n.runs.iter() {
         if r.id == run_id {
@@ -525,8 +571,18 @@ mod extras_tests {
     }
 
     fn build(nodes: Vec<AxNode>) -> HashMap<u64, Node> {
-        let s = AxShared { window: 1, version: 1, title: "t".into(), focus: 0, nodes };
-        build_tree_from(&s).nodes.into_iter().map(|(id, n)| (id.0, n)).collect()
+        let s = AxShared {
+            window: 1,
+            version: 1,
+            title: "t".into(),
+            focus: 0,
+            nodes,
+        };
+        build_tree_from(&s)
+            .nodes
+            .into_iter()
+            .map(|(id, n)| (id.0, n))
+            .collect()
     }
 
     fn x() -> AxExtras {
@@ -535,7 +591,10 @@ mod extras_tests {
 
     #[test]
     fn absent_extras_keep_the_existing_mapping() {
-        let t = build(vec![node(1, ROLE_STATIC_TEXT, "Hello", "", None), node(2, ROLE_BUTTON, "Go", "", None)]);
+        let t = build(vec![
+            node(1, ROLE_STATIC_TEXT, "Hello", "", None),
+            node(2, ROLE_BUTTON, "Go", "", None),
+        ]);
         let a = &t[&1];
         assert_eq!(a.role(), Role::Label);
         assert_eq!(a.value(), Some("Hello"));
@@ -547,13 +606,32 @@ mod extras_tests {
 
     #[test]
     fn hint_is_help_text_and_full_description() {
-        let t = build(vec![node(2, ROLE_BUTTON, "Scan", "", Some(AxExtras { help: Arc::from("Starts the scan"), ..x() }))]);
+        let t = build(vec![node(
+            2,
+            ROLE_BUTTON,
+            "Scan",
+            "",
+            Some(AxExtras {
+                help: Arc::from("Starts the scan"),
+                ..x()
+            }),
+        )]);
         let b = &t[&2];
         assert_eq!(b.role(), Role::Button);
         assert_eq!(b.placeholder(), Some("Starts the scan"));
         assert_eq!(b.description(), Some("Starts the scan"));
         // An explicit description wins for FullDescription; the hint stays HelpText.
-        let t = build(vec![node(2, ROLE_BUTTON, "Scan", "", Some(AxExtras { help: Arc::from("h"), description: Arc::from("d"), ..x() }))]);
+        let t = build(vec![node(
+            2,
+            ROLE_BUTTON,
+            "Scan",
+            "",
+            Some(AxExtras {
+                help: Arc::from("h"),
+                description: Arc::from("d"),
+                ..x()
+            }),
+        )]);
         assert_eq!(t[&2].placeholder(), Some("h"));
         assert_eq!(t[&2].description(), Some("d"));
     }
@@ -561,8 +639,27 @@ mod extras_tests {
     #[test]
     fn header_is_a_heading_named_by_its_label_with_level_two_by_default() {
         let t = build(vec![
-            node(1, ROLE_STATIC_TEXT, "Settings", "", Some(AxExtras { header: true, ..x() })),
-            node(2, ROLE_STATIC_TEXT, "Sub", "Sub", Some(AxExtras { header: true, heading_level: 3, ..x() })),
+            node(
+                1,
+                ROLE_STATIC_TEXT,
+                "Settings",
+                "",
+                Some(AxExtras {
+                    header: true,
+                    ..x()
+                }),
+            ),
+            node(
+                2,
+                ROLE_STATIC_TEXT,
+                "Sub",
+                "Sub",
+                Some(AxExtras {
+                    header: true,
+                    heading_level: 3,
+                    ..x()
+                }),
+            ),
         ]);
         let h = &t[&1];
         assert_eq!(h.role(), Role::Heading);
@@ -571,30 +668,98 @@ mod extras_tests {
         assert_eq!(h.level(), Some(1), "zero-based: UIA Level 2");
         assert_eq!(t[&2].level(), Some(2), "UIA Level 3");
         // A text carried only in `value` still names the heading.
-        let t = build(vec![node(1, ROLE_STATIC_TEXT, "", "Only value", Some(AxExtras { header: true, ..x() }))]);
+        let t = build(vec![node(
+            1,
+            ROLE_STATIC_TEXT,
+            "",
+            "Only value",
+            Some(AxExtras {
+                header: true,
+                ..x()
+            }),
+        )]);
         assert_eq!(t[&1].label(), Some("Only value"));
     }
 
     #[test]
     fn link_trait_is_a_hyperlink_and_a_button_keeps_its_click() {
         let t = build(vec![
-            node(1, ROLE_STATIC_TEXT, "Docs", "", Some(AxExtras { link: true, ..x() })),
-            node(2, ROLE_BUTTON, "Open", "", Some(AxExtras { link: true, ..x() })),
+            node(
+                1,
+                ROLE_STATIC_TEXT,
+                "Docs",
+                "",
+                Some(AxExtras { link: true, ..x() }),
+            ),
+            node(
+                2,
+                ROLE_BUTTON,
+                "Open",
+                "",
+                Some(AxExtras { link: true, ..x() }),
+            ),
         ]);
         assert_eq!(t[&1].role(), Role::Link);
         assert_eq!(t[&1].label(), Some("Docs"));
         assert_eq!(t[&2].role(), Role::Link);
         // Link wins over header; other roles ignore both traits.
-        assert_eq!(effective_role(Role::Label, Some(&AxExtras { link: true, header: true, ..x() })), Role::Link);
-        assert_eq!(effective_role(Role::TextInput, Some(&AxExtras { header: true, link: true, ..x() })), Role::TextInput);
-        assert_eq!(effective_role(Role::Slider, Some(&AxExtras { header: true, ..x() })), Role::Slider);
+        assert_eq!(
+            effective_role(
+                Role::Label,
+                Some(&AxExtras {
+                    link: true,
+                    header: true,
+                    ..x()
+                })
+            ),
+            Role::Link
+        );
+        assert_eq!(
+            effective_role(
+                Role::TextInput,
+                Some(&AxExtras {
+                    header: true,
+                    link: true,
+                    ..x()
+                })
+            ),
+            Role::TextInput
+        );
+        assert_eq!(
+            effective_role(
+                Role::Slider,
+                Some(&AxExtras {
+                    header: true,
+                    ..x()
+                })
+            ),
+            Role::Slider
+        );
     }
 
     #[test]
     fn value_is_a_value_pattern_except_on_a_static_text() {
         let t = build(vec![
-            node(1, ROLE_GROUP, "Volume", "", Some(AxExtras { value: Arc::from("40 percent"), ..x() })),
-            node(2, ROLE_STATIC_TEXT, "Memory", "", Some(AxExtras { value: Arc::from("1.2 GB"), ..x() })),
+            node(
+                1,
+                ROLE_GROUP,
+                "Volume",
+                "",
+                Some(AxExtras {
+                    value: Arc::from("40 percent"),
+                    ..x()
+                }),
+            ),
+            node(
+                2,
+                ROLE_STATIC_TEXT,
+                "Memory",
+                "",
+                Some(AxExtras {
+                    value: Arc::from("1.2 GB"),
+                    ..x()
+                }),
+            ),
         ]);
         assert_eq!(t[&1].value(), Some("40 percent"));
         // The static text keeps its name (its value is the name); the extra value is appended to the description.
@@ -629,7 +794,13 @@ mod cand_tests {
     }
 
     fn shared(nodes: Vec<AxNode>) -> AxShared {
-        AxShared { window: 1, version: 1, title: "t".into(), focus: 7, nodes }
+        AxShared {
+            window: 1,
+            version: 1,
+            title: "t".into(),
+            focus: 7,
+            nodes,
+        }
     }
 
     fn cand() -> AxCand {
@@ -642,7 +813,11 @@ mod cand_tests {
                 count: 14,
                 show_numbers: true,
             },
-            rows: vec![[10.0, 30.0, 80.0, 24.0], [10.0, 54.0, 80.0, 24.0], [10.0, 78.0, 80.0, 24.0]],
+            rows: vec![
+                [10.0, 30.0, 80.0, 24.0],
+                [10.0, 54.0, 80.0, 24.0],
+                [10.0, 78.0, 80.0, 24.0],
+            ],
         }
     }
 
@@ -658,12 +833,24 @@ mod cand_tests {
         let list = &t[&CAND_ID_BASE];
         assert_eq!(list.role(), Role::ListBox);
         assert_eq!(list.label(), Some("Candidates"));
-        assert!(t[&7].children().contains(&CAND_LIST_ID), "the list hangs off the edit node");
+        assert!(
+            t[&7].children().contains(&CAND_LIST_ID),
+            "the list hangs off the edit node"
+        );
         assert_eq!(u.focus, NodeId(7), "focus stays on the edit node");
         let opts: Vec<&Node> = (0..3).map(|i| &t[&(CAND_ID_BASE + 16 + i)]).collect();
         assert!(opts.iter().all(|o| o.role() == Role::ListBoxOption));
-        assert_eq!(opts.iter().filter(|o| o.is_selected() == Some(true)).count(), 1);
-        assert_eq!(opts[2].is_selected(), Some(true), "selection 11 = page 1 row 2");
+        assert_eq!(
+            opts.iter()
+                .filter(|o| o.is_selected() == Some(true))
+                .count(),
+            1
+        );
+        assert_eq!(
+            opts[2].is_selected(),
+            Some(true),
+            "selection 11 = page 1 row 2"
+        );
         assert_eq!(opts[0].is_selected(), Some(false));
         assert_eq!(opts[0].label(), Some("\u{4F60} 10 of 14"));
         assert_eq!(opts[2].label(), Some("\u{5C3C} 12 of 14"));
@@ -699,9 +886,15 @@ mod cand_tests {
 
     #[test]
     fn host_id_in_the_reserved_range_drops_the_overlay() {
-        let s = shared(vec![host(7, ROLE_TEXT_FIELD), host(CAND_ID_BASE + 3, ROLE_GROUP)]);
+        let s = shared(vec![
+            host(7, ROLE_TEXT_FIELD),
+            host(CAND_ID_BASE + 3, ROLE_GROUP),
+        ]);
         let u = build_tree_with(&s, Some(&cand()));
-        assert_eq!(u.nodes.iter().filter(|(i, _)| i.0 >= CAND_ID_BASE).count(), 1);
+        assert_eq!(
+            u.nodes.iter().filter(|(i, _)| i.0 >= CAND_ID_BASE).count(),
+            1
+        );
     }
 }
 

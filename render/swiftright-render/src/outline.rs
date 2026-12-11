@@ -143,15 +143,28 @@ fn open(src: &FaceSrc) -> Option<ttf_parser::Face<'_>> {
 }
 
 /// Appends one glyph outline (nothing when the glyph has no outline, e.g. a space, or the id is out of range).
-fn append_glyph(face: &ttf_parser::Face, gid: u32, size_px: f32, ox: f32, oy: f32, out: &mut Outline) {
+fn append_glyph(
+    face: &ttf_parser::Face,
+    gid: u32,
+    size_px: f32,
+    ox: f32,
+    oy: f32,
+    out: &mut Outline,
+) {
     let upem = face.units_per_em() as f32;
     if gid > u16::MAX as u32 || upem <= 0.0 || !size_px.is_finite() || size_px <= 0.0 {
         return;
     }
     let (c0, p0) = (out.cmds.len(), out.pts.len());
     let ok = {
-        let mut sink = Sink { out: &mut *out, s: size_px / upem, ox, oy };
-        face.outline_glyph(ttf_parser::GlyphId(gid as u16), &mut sink).is_some()
+        let mut sink = Sink {
+            out: &mut *out,
+            s: size_px / upem,
+            ox,
+            oy,
+        };
+        face.outline_glyph(ttf_parser::GlyphId(gid as u16), &mut sink)
+            .is_some()
     };
     if !ok {
         out.cmds.truncate(c0);
@@ -203,7 +216,12 @@ pub fn place(m: &Measured) -> Vec<Placed> {
         let layout = &wl.unwrapped_layout;
         let n_vis = wl.wrap_boundaries.len() + 1;
         let offs: Option<Vec<f32>> = if m.ext.mac_lines {
-            Some(text::paragraph_line_offsets(&tops, line_base, n_vis, m.line_height_dip * m.scale))
+            Some(text::paragraph_line_offsets(
+                &tops,
+                line_base,
+                n_vis,
+                m.line_height_dip * m.scale,
+            ))
         } else {
             None
         };
@@ -223,7 +241,10 @@ pub fn place(m: &Measured) -> Vec<Placed> {
                 continue;
             }
             for (glyph_ix, gl) in run.glyphs.iter().enumerate() {
-                if wraps.peek().map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix) {
+                if wraps
+                    .peek()
+                    .map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
+                {
                     wraps.next();
                     line_ix += 1;
                     line_top = match offs.as_ref().and_then(|o| o.get(line_ix)) {
@@ -271,7 +292,11 @@ fn file_bytes(path: &str) -> Option<Arc<Vec<u8>>> {
         if let Some(v) = c.0.get(path) {
             return v.clone();
         }
-        let read = std::fs::metadata(path).ok().filter(|m| m.len() <= MAX_FILE).and_then(|_| std::fs::read(path).ok()).map(Arc::new);
+        let read = std::fs::metadata(path)
+            .ok()
+            .filter(|m| m.len() <= MAX_FILE)
+            .and_then(|_| std::fs::read(path).ok())
+            .map(Arc::new);
         let len = read.as_ref().map_or(0, |v| v.len());
         if c.1 + len > FILE_CACHE_BYTES {
             c.0.clear();
@@ -284,19 +309,39 @@ fn file_bytes(path: &str) -> Option<Arc<Vec<u8>>> {
 }
 
 fn from_system(s: dwr::FaceSource) -> Option<FaceSrc> {
-    Some(FaceSrc { data: Data::Shared(file_bytes(&s.path)?), index: s.index, axes: s.axes })
+    Some(FaceSrc {
+        data: Data::Shared(file_bytes(&s.path)?),
+        index: s.index,
+        axes: s.axes,
+    })
 }
 
 /// The face of the run's primary family: bundled bytes (the real face `build_run_faces` names; a variable file gets the weight
 /// handed to gpui on its wght axis) or the installed family's real face. No simulation is applied.
 fn primary_src(face: &FaceReq) -> Option<FaceSrc> {
     let want = face.weight.round().max(1.0) as u32;
-    let bundled = font::REGISTRY.lock().map(|g| g.family_entries(&face.family)).unwrap_or_default();
+    let bundled = font::REGISTRY
+        .lock()
+        .map(|g| g.family_entries(&face.family))
+        .unwrap_or_default();
     if !bundled.is_empty() {
-        let list: Vec<faces::FaceEntry> = bundled.iter().map(|e| faces::FaceEntry { weight: e.meta.weight, italic: e.meta.italic }).collect();
+        let list: Vec<faces::FaceEntry> = bundled
+            .iter()
+            .map(|e| faces::FaceEntry {
+                weight: e.meta.weight,
+                italic: e.meta.italic,
+            })
+            .collect();
         let p = faces::pick_face(&list, want, face.italic, true, true);
-        let hit = bundled.iter().find(|e| e.meta.weight == p.weight && e.meta.italic == p.italic).unwrap_or(&bundled[0]);
-        return Some(FaceSrc { data: Data::Static(hit.bytes?), index: 0, axes: vec![(*b"wght", want as f32)] });
+        let hit = bundled
+            .iter()
+            .find(|e| e.meta.weight == p.weight && e.meta.italic == p.italic)
+            .unwrap_or(&bundled[0]);
+        return Some(FaceSrc {
+            data: Data::Static(hit.bytes?),
+            index: 0,
+            axes: vec![(*b"wght", want as f32)],
+        });
     }
     from_system(dwr::source_of(&face.family, want, face.italic)?)
 }
@@ -306,7 +351,10 @@ pub fn run_outline(m: &Measured, fallback_candidates: &[&str]) -> Outline {
     let placed = place(m);
     let face = &m.ext.face;
     let mut candidates: Vec<String> = Vec::new();
-    if font::REGISTRY.lock().map_or(true, |g| g.family_entries(&face.family).is_empty()) {
+    if font::REGISTRY
+        .lock()
+        .map_or(true, |g| g.family_entries(&face.family).is_empty())
+    {
         candidates.push(face.family.clone());
     }
     candidates.extend(face.fallbacks.iter().cloned());
@@ -317,14 +365,23 @@ pub fn run_outline(m: &Measured, fallback_candidates: &[&str]) -> Outline {
         if rec.primary {
             primary.get_or_insert_with(|| primary_src(face)).clone()
         } else {
-            from_system(dwr::identify_source(&candidates, rec.first_char, rec.first_gid)?)
+            from_system(dwr::identify_source(
+                &candidates,
+                rec.first_char,
+                rec.first_gid,
+            )?)
         }
     })
 }
 
 /// `run_outline`, remembering the last result for the same retained run.
 pub fn run_outline_cached(m: &Arc<Measured>, fallback_candidates: &[&str]) -> Arc<Outline> {
-    if let Some(o) = LAST.with(|l| l.borrow().as_ref().filter(|(r, _)| Arc::ptr_eq(r, m)).map(|(_, o)| o.clone())) {
+    if let Some(o) = LAST.with(|l| {
+        l.borrow()
+            .as_ref()
+            .filter(|(r, _)| Arc::ptr_eq(r, m))
+            .map(|(_, o)| o.clone())
+    }) {
         return o;
     }
     let o = Arc::new(run_outline(m, fallback_candidates));
@@ -339,7 +396,11 @@ mod tests {
     const TINOS: &[u8] = include_bytes!("../testdata/fonts/Tinos-Regular.ttf");
 
     fn tinos() -> FaceSrc {
-        FaceSrc { data: Data::Static(TINOS), index: 0, axes: Vec::new() }
+        FaceSrc {
+            data: Data::Static(TINOS),
+            index: 0,
+            axes: Vec::new(),
+        }
     }
 
     fn gid_of(ch: char) -> u32 {
@@ -348,7 +409,14 @@ mod tests {
     }
 
     fn placed(ch: char, x: f32, y: f32, size: f32) -> Placed {
-        Placed { rec_ix: 0, gid: gid_of(ch), x, y, size_px: size, emoji: false }
+        Placed {
+            rec_ix: 0,
+            gid: gid_of(ch),
+            x,
+            y,
+            size_px: size,
+            emoji: false,
+        }
     }
 
     /// Walks the commands against the points: every command has its points, nothing is left over, every contour is closed.
@@ -383,7 +451,12 @@ mod tests {
     fn bounds(o: &Outline) -> (f32, f32, f32, f32) {
         let xs = o.pts.chunks(2).map(|p| p[0]);
         let ys = o.pts.chunks(2).map(|p| p[1]);
-        (xs.clone().fold(f32::MAX, f32::min), ys.clone().fold(f32::MAX, f32::min), xs.fold(f32::MIN, f32::max), ys.fold(f32::MIN, f32::max))
+        (
+            xs.clone().fold(f32::MAX, f32::min),
+            ys.clone().fold(f32::MAX, f32::min),
+            xs.fold(f32::MIN, f32::max),
+            ys.fold(f32::MIN, f32::max),
+        )
     }
 
     #[test]
@@ -393,9 +466,15 @@ mod tests {
         assert_eq!((moves, closes), (2, 2), "outer shape + counter");
         let (x0, y0, x1, y1) = bounds(&o);
         // Tinos 'A': cap height 1341 / 2048 em = 20.95 px at 32 px; advance 1479 / 2048 em = 23.1 px.
-        assert!(x0 >= 10.0 - 1.0 && x1 <= 10.0 + 24.0 && x1 - x0 > 18.0, "x {x0}..{x1}");
+        assert!(
+            x0 >= 10.0 - 1.0 && x1 <= 10.0 + 24.0 && x1 - x0 > 18.0,
+            "x {x0}..{x1}"
+        );
         assert!((y1 - 50.0).abs() < 0.5, "baseline at the bottom of A: {y1}");
-        assert!((50.0 - y0 - 20.95).abs() < 0.6, "cap height above the baseline (y down): {y0}");
+        assert!(
+            (50.0 - y0 - 20.95).abs() < 0.6,
+            "cap height above the baseline (y down): {y0}"
+        );
     }
 
     #[test]
@@ -403,7 +482,12 @@ mod tests {
         let o = build(&[placed('O', 0.0, 40.0, 40.0)], &mut |_| Some(tinos()));
         let (moves, _) = check_structure(&o);
         assert_eq!(moves, 2);
-        assert!(o.cmds.iter().any(|&c| c == PATH_CMD_QUAD || c == PATH_CMD_CUBIC), "TrueType O is quadratic");
+        assert!(
+            o.cmds
+                .iter()
+                .any(|&c| c == PATH_CMD_QUAD || c == PATH_CMD_CUBIC),
+            "TrueType O is quadratic"
+        );
     }
 
     #[test]
@@ -417,7 +501,10 @@ mod tests {
         let big = build(&[placed('H', 0.0, 0.0, 40.0)], &mut |_| Some(tinos()));
         let (ax0, ay0, ax1, ay1) = bounds(&a);
         let (bx0, by0, bx1, by1) = bounds(&big);
-        assert!(((bx1 - bx0) / (ax1 - ax0) - 2.0).abs() < 1e-3 && ((by1 - by0) / (ay1 - ay0) - 2.0).abs() < 1e-3);
+        assert!(
+            ((bx1 - bx0) / (ax1 - ax0) - 2.0).abs() < 1e-3
+                && ((by1 - by0) / (ay1 - ay0) - 2.0).abs() < 1e-3
+        );
     }
 
     #[test]
@@ -425,32 +512,88 @@ mod tests {
         let one = build(&[placed('i', 0.0, 20.0, 20.0)], &mut |_| Some(tinos()));
         let (m1, _) = check_structure(&one);
         // A space has no outline.
-        assert!(build(&[placed(' ', 0.0, 20.0, 20.0)], &mut |_| Some(tinos())).cmds.is_empty());
+        assert!(
+            build(&[placed(' ', 0.0, 20.0, 20.0)], &mut |_| Some(tinos()))
+                .cmds
+                .is_empty()
+        );
         // An emoji glyph is skipped without even resolving its face.
         let mut calls = 0;
-        let emoji = Placed { emoji: true, ..placed('i', 0.0, 20.0, 20.0) };
-        assert!(build(&[emoji], &mut |_| { calls += 1; Some(tinos()) }).cmds.is_empty());
+        let emoji = Placed {
+            emoji: true,
+            ..placed('i', 0.0, 20.0, 20.0)
+        };
+        assert!(build(&[emoji], &mut |_| {
+            calls += 1;
+            Some(tinos())
+        })
+        .cmds
+        .is_empty());
         assert_eq!(calls, 0);
         // An unresolved face and an out-of-range glyph id are skipped.
-        assert!(build(&[placed('i', 0.0, 20.0, 20.0)], &mut |_| None).cmds.is_empty());
-        assert!(build(&[Placed { gid: 60000, ..placed('i', 0.0, 20.0, 20.0) }], &mut |_| Some(tinos())).cmds.is_empty());
-        assert!(build(&[Placed { gid: 70000, ..placed('i', 0.0, 20.0, 20.0) }], &mut |_| Some(tinos())).cmds.is_empty());
+        assert!(build(&[placed('i', 0.0, 20.0, 20.0)], &mut |_| None)
+            .cmds
+            .is_empty());
+        assert!(build(
+            &[Placed {
+                gid: 60000,
+                ..placed('i', 0.0, 20.0, 20.0)
+            }],
+            &mut |_| Some(tinos())
+        )
+        .cmds
+        .is_empty());
+        assert!(build(
+            &[Placed {
+                gid: 70000,
+                ..placed('i', 0.0, 20.0, 20.0)
+            }],
+            &mut |_| Some(tinos())
+        )
+        .cmds
+        .is_empty());
         // Two glyphs of one sub-run: the face is resolved once, the outlines concatenate.
         let mut resolved = 0;
-        let two = build(&[placed('i', 0.0, 20.0, 20.0), placed('i', 10.0, 20.0, 20.0)], &mut |_| { resolved += 1; Some(tinos()) });
+        let two = build(
+            &[placed('i', 0.0, 20.0, 20.0), placed('i', 10.0, 20.0, 20.0)],
+            &mut |_| {
+                resolved += 1;
+                Some(tinos())
+            },
+        );
         assert_eq!(resolved, 1);
         let (m2, _) = check_structure(&two);
         assert_eq!(m2, 2 * m1);
         assert_eq!(two.cmds.len(), 2 * one.cmds.len());
         // A degenerate size draws nothing.
-        assert!(build(&[placed('i', 0.0, 20.0, 0.0)], &mut |_| Some(tinos())).cmds.is_empty());
-        assert!(build(&[placed('i', 0.0, 20.0, f32::NAN)], &mut |_| Some(tinos())).cmds.is_empty());
+        assert!(
+            build(&[placed('i', 0.0, 20.0, 0.0)], &mut |_| Some(tinos()))
+                .cmds
+                .is_empty()
+        );
+        assert!(
+            build(&[placed('i', 0.0, 20.0, f32::NAN)], &mut |_| Some(tinos()))
+                .cmds
+                .is_empty()
+        );
     }
 
     #[test]
     fn a_file_that_is_not_a_font_resolves_to_nothing() {
         static JUNK: [u8; 16] = [7; 16];
-        let o = build(&[Placed { gid: 1, ..placed('i', 0.0, 20.0, 20.0) }], &mut |_| Some(FaceSrc { data: Data::Static(&JUNK), index: 0, axes: Vec::new() }));
+        let o = build(
+            &[Placed {
+                gid: 1,
+                ..placed('i', 0.0, 20.0, 20.0)
+            }],
+            &mut |_| {
+                Some(FaceSrc {
+                    data: Data::Static(&JUNK),
+                    index: 0,
+                    axes: Vec::new(),
+                })
+            },
+        );
         assert!(o.cmds.is_empty());
     }
 
@@ -465,6 +608,16 @@ mod tests {
 
     #[test]
     fn point_arity_matches_the_path_command_set() {
-        assert_eq!([PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_QUAD, PATH_CMD_CUBIC, PATH_CMD_CLOSE].map(points_of), [1, 1, 2, 3, 0]);
+        assert_eq!(
+            [
+                PATH_CMD_MOVE,
+                PATH_CMD_LINE,
+                PATH_CMD_QUAD,
+                PATH_CMD_CUBIC,
+                PATH_CMD_CLOSE
+            ]
+            .map(points_of),
+            [1, 1, 2, 3, 0]
+        );
     }
 }

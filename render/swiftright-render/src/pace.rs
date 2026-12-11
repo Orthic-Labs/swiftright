@@ -60,8 +60,20 @@ extern "system" {
 
 #[link(name = "kernel32")]
 extern "system" {
-    fn CreateWaitableTimerExW(attrs: *mut c_void, name: *const u16, flags: u32, access: u32) -> *mut c_void;
-    fn SetWaitableTimer(h: *mut c_void, due: *const i64, period: i32, cb: *mut c_void, arg: *mut c_void, resume: i32) -> i32;
+    fn CreateWaitableTimerExW(
+        attrs: *mut c_void,
+        name: *const u16,
+        flags: u32,
+        access: u32,
+    ) -> *mut c_void;
+    fn SetWaitableTimer(
+        h: *mut c_void,
+        due: *const i64,
+        period: i32,
+        cb: *mut c_void,
+        arg: *mut c_void,
+        resume: i32,
+    ) -> i32;
     fn CloseHandle(h: *mut c_void) -> i32;
     fn GetCurrentThread() -> *mut c_void;
     fn SetThreadPriority(h: *mut c_void, p: i32) -> i32;
@@ -118,7 +130,11 @@ fn ticks_from_us(us: u64) -> i64 {
 pub fn init(hwnd: *mut c_void) {
     trace::init();
     let phase = match std::env::var("SWR_PAINT_PHASE_MS") {
-        Ok(v) => v.trim().parse::<f64>().map(|ms| (ms * 1000.0).max(0.0) as u64).unwrap_or(DEFAULT_PHASE_US),
+        Ok(v) => v
+            .trim()
+            .parse::<f64>()
+            .map(|ms| (ms * 1000.0).max(0.0) as u64)
+            .unwrap_or(DEFAULT_PHASE_US),
         Err(_) => DEFAULT_PHASE_US,
     };
     if phase == 0 {
@@ -130,14 +146,18 @@ pub fn init(hwnd: *mut c_void) {
     let wnd = hwnd as usize;
     // 60 Hz until measured.
     PERIOD_QPC.store(ticks_from_us(16_667), SeqCst);
-    let spawned = std::thread::Builder::new().name("swr-paint-edge".into()).spawn(move || edge_thread(wnd, phase));
+    let spawned = std::thread::Builder::new()
+        .name("swr-paint-edge".into())
+        .spawn(move || edge_thread(wnd, phase));
     if spawned.is_err() {
         eprintln!("[swiftright-render] paint pacing off (edge thread did not start)");
         return;
     }
     PHASE_US.store(phase, SeqCst);
     if phase != 0 {
-        eprintln!("[swiftright-render] paint pacing on: paint {phase} us after each DWM composition edge");
+        eprintln!(
+            "[swiftright-render] paint pacing on: paint {phase} us after each DWM composition edge"
+        );
     }
 }
 
@@ -147,7 +167,16 @@ fn wait_ticks(timer: *mut c_void, ticks: i64) {
         return;
     }
     let due: i64 = -((ticks as i128 * 10_000_000 / qpc_freq() as i128).max(1) as i64); // relative, 100 ns units
-    let armed = unsafe { SetWaitableTimer(timer, &due, 0, std::ptr::null_mut(), std::ptr::null_mut(), 0) } != 0;
+    let armed = unsafe {
+        SetWaitableTimer(
+            timer,
+            &due,
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    } != 0;
     if armed {
         unsafe { WaitForSingleObject(timer, u32::MAX) };
     }
@@ -158,7 +187,8 @@ fn edge_thread(hwnd: usize, phase_us: u64) {
     // THREAD_PRIORITY_TIME_CRITICAL: the thread sleeps nearly always; it must run the moment its edge or timer fires.
     unsafe { SetThreadPriority(GetCurrentThread(), 15) };
     // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION (0x2), TIMER_ALL_ACCESS (0x1F0003): the default 15.6 ms timer cannot place a paint.
-    let timer = unsafe { CreateWaitableTimerExW(std::ptr::null_mut(), std::ptr::null(), 0x2, 0x1F0003) };
+    let timer =
+        unsafe { CreateWaitableTimerExW(std::ptr::null_mut(), std::ptr::null(), 0x2, 0x1F0003) };
     if timer.is_null() && phase_us != 0 {
         eprintln!("[swiftright-render] paint pacing off (no high-resolution timer)");
         PHASE_US.store(0, SeqCst);
@@ -174,7 +204,11 @@ fn edge_thread(hwnd: usize, phase_us: u64) {
         // DwmFlush returns at once when nothing is composed (occluded window, display asleep, DWM busy): pace by the clock.
         if rc < 0 || (now - t_wait) < freq / 1000 {
             NO_WAIT_EDGES.fetch_add(1, SeqCst);
-            let due = if prev_edge != 0 { prev_edge + period } else { now + period };
+            let due = if prev_edge != 0 {
+                prev_edge + period
+            } else {
+                now + period
+            };
             wait_ticks(timer, due - now);
             now = qpc_now();
         } else if prev_edge != 0 {

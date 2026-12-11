@@ -951,7 +951,8 @@ pub const CAP_TEXT_OUTLINE: u32 = 0x1;
 #[derive(Clone, Copy)]
 pub struct ApiV14 {
     pub v08: ApiV08,
-    pub text_run_outline: extern "C" fn(u64, *mut u8, u32, *mut f32, u32, *mut u32, *mut u32) -> Status,
+    pub text_run_outline:
+        extern "C" fn(u64, *mut u8, u32, *mut f32, u32, *mut u32, *mut u32) -> Status,
 }
 
 /// Rev 0.13 limits of the accessibility extras table (per transaction / per string, in bytes). Larger -> E_TOO_LARGE.

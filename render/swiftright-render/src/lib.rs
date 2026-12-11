@@ -10,6 +10,8 @@
 
 mod abi;
 mod ax;
+mod cand;
+mod cand_popup;
 mod dwr;
 mod faces;
 mod font;
@@ -22,8 +24,6 @@ mod text;
 mod trace;
 mod tree;
 mod tsf;
-mod cand;
-mod cand_popup;
 mod view;
 
 use std::ffi::c_void;
@@ -225,7 +225,9 @@ pub extern "C" fn swr_font_register(bytes: *const u8, len: u64, out: *mut FontIn
             Err(e) => return e,
         };
         let sha = font::sha256(data);
-        let Ok(mut reg) = font::REGISTRY.lock() else { return E_STATE };
+        let Ok(mut reg) = font::REGISTRY.lock() else {
+            return E_STATE;
+        };
         if let Some(e) = reg.find_sha(&sha).cloned() {
             unsafe { font::fill_info(&mut *out, &e, FONT_DUPLICATE) };
             return SWR_OK;
@@ -237,7 +239,8 @@ pub extern "C" fn swr_font_register(bytes: *const u8, len: u64, out: *mut FontIn
             let ts = ui.text_system.clone().ok_or(E_NOT_READY)?;
             let want = font::key(&meta.family);
             let listed = ts.all_font_names().iter().any(|n| font::key(n) == want);
-            ts.add_fonts(vec![std::borrow::Cow::Borrowed(keep)]).map_err(|_| E_PLATFORM)?;
+            ts.add_fonts(vec![std::borrow::Cow::Borrowed(keep)])
+                .map_err(|_| E_PLATFORM)?;
             ui.cache.clear();
             Ok(if listed { FONT_SYSTEM_FAMILY } else { 0 })
         });
@@ -248,14 +251,24 @@ pub extern "C" fn swr_font_register(bytes: *const u8, len: u64, out: *mut FontIn
         let mut e = reg.add(meta, sha);
         reg.attach_bytes(e.handle, keep);
         e.bytes = Some(keep);
-        unsafe { font::fill_info(&mut *out, &e, FONT_NEW | sys | if late { FONT_LATE } else { 0 }) };
+        unsafe {
+            font::fill_info(
+                &mut *out,
+                &e,
+                FONT_NEW | sys | if late { FONT_LATE } else { 0 },
+            )
+        };
         SWR_OK
     })
 }
 
 /// Rev 0.7. Where would `family` be shaped from? Never shapes, never registers.
 #[no_mangle]
-pub extern "C" fn swr_font_resolve(family: *const u8, family_len: u32, out: *mut FontResolution) -> Status {
+pub extern "C" fn swr_font_resolve(
+    family: *const u8,
+    family_len: u32,
+    out: *mut FontResolution,
+) -> Status {
     guard!({
         if family.is_null() || out.is_null() || family_len == 0 {
             return E_BAD_ARG;
@@ -278,7 +291,9 @@ pub extern "C" fn swr_font_resolve(family: *const u8, family_len: u32, out: *mut
             Ok(None) => return E_NOT_READY,
             Ok(Some(ts)) => ts,
         };
-        let Ok(reg) = font::REGISTRY.lock() else { return E_STATE };
+        let Ok(reg) = font::REGISTRY.lock() else {
+            return E_STATE;
+        };
         let names: Vec<String> = ts.all_font_names().iter().map(|n| font::key(n)).collect();
         let (source, hit) = reg.resolve(name, |f| names.contains(&font::key(f)));
         unsafe {
@@ -314,7 +329,8 @@ pub extern "C" fn swr_run(opts: *const RunOptions, cb: *const HostCallbacks) -> 
         let title = if o.title.is_null() || o.title_len == 0 {
             String::from("SwiftRight")
         } else {
-            let b = unsafe { std::slice::from_raw_parts(o.title as *const u8, o.title_len as usize) };
+            let b =
+                unsafe { std::slice::from_raw_parts(o.title as *const u8, o.title_len as usize) };
             match std::str::from_utf8(b) {
                 Ok(s) => s.to_string(),
                 Err(_) => return E_BAD_ARG,
@@ -338,7 +354,13 @@ pub extern "C" fn swr_run(opts: *const RunOptions, cb: *const HostCallbacks) -> 
         POINTER_MOVES.store(o.flags & RUN_POINTER_MOVES != 0, SeqCst);
         POINTER_WHEEL.store(o.flags & RUN_POINTER_WHEEL != 0, SeqCst);
         let host = Host::from_abi(&c);
-        view::run(title, o.width_dip, o.height_dip, host, o.host_wake_handle as usize)
+        view::run(
+            title,
+            o.width_dip,
+            o.height_dip,
+            host,
+            o.host_wake_handle as usize,
+        )
     })
 }
 
@@ -415,61 +437,80 @@ pub extern "C" fn swr_commit(t: *const Transaction) -> Status {
         }
         let t_start = qpc_now();
         // Rev 0.9: a transaction of struct_size >= sizeof(TransactionV09) carries a range table (slider values).
-        let ranges: &[RangeEntry] = if (t.struct_size as usize) >= std::mem::size_of::<TransactionV09>() {
-            let t9 = unsafe { &*(t as *const Transaction as *const TransactionV09) };
-            match unsafe { tree::slice_of(t9.ranges, t9.range_count) } {
-                Ok(r) => r,
-                Err(e) => {
-                    bump(S_COMMITS_REJ);
-                    return e;
+        let ranges: &[RangeEntry] =
+            if (t.struct_size as usize) >= std::mem::size_of::<TransactionV09>() {
+                let t9 = unsafe { &*(t as *const Transaction as *const TransactionV09) };
+                match unsafe { tree::slice_of(t9.ranges, t9.range_count) } {
+                    Ok(r) => r,
+                    Err(e) => {
+                        bump(S_COMMITS_REJ);
+                        return e;
+                    }
                 }
-            }
-        } else {
-            &[]
-        };
+            } else {
+                &[]
+            };
         // Rev 0.12: a transaction of struct_size >= sizeof(TransactionV12) carries a path table. It is decoded and validated whole
         // before anything touches the tree; a smaller transaction has none (a PATH primitive or path clip in it is then refused).
-        let paths: Vec<Arc<paths::PathData>> = if (t.struct_size as usize) >= std::mem::size_of::<TransactionV12>() {
-            let t12 = unsafe { &*(t as *const Transaction as *const TransactionV12) };
-            let decoded = unsafe {
-                if t12.path_count > MAX_PATHS || t12.path_cmd_total > MAX_PATH_CMDS || t12.path_pt_total > MAX_PATH_PTS {
-                    Err(E_TOO_LARGE)
-                } else {
-                    tree::slice_of(t12.paths, t12.path_count).and_then(|e| {
-                        let c = tree::slice_of(t12.path_cmds, t12.path_cmd_total)?;
-                        let p = tree::slice_of(t12.path_pts, t12.path_pt_total.checked_mul(2).ok_or(E_TOO_LARGE)?)?;
-                        paths::decode_table(e, c, p)
-                    })
+        let paths: Vec<Arc<paths::PathData>> =
+            if (t.struct_size as usize) >= std::mem::size_of::<TransactionV12>() {
+                let t12 = unsafe { &*(t as *const Transaction as *const TransactionV12) };
+                let decoded = unsafe {
+                    if t12.path_count > MAX_PATHS
+                        || t12.path_cmd_total > MAX_PATH_CMDS
+                        || t12.path_pt_total > MAX_PATH_PTS
+                    {
+                        Err(E_TOO_LARGE)
+                    } else {
+                        tree::slice_of(t12.paths, t12.path_count).and_then(|e| {
+                            let c = tree::slice_of(t12.path_cmds, t12.path_cmd_total)?;
+                            let p = tree::slice_of(
+                                t12.path_pts,
+                                t12.path_pt_total.checked_mul(2).ok_or(E_TOO_LARGE)?,
+                            )?;
+                            paths::decode_table(e, c, p)
+                        })
+                    }
+                };
+                match decoded {
+                    Ok(v) => v,
+                    Err(e) => {
+                        bump(S_COMMITS_REJ);
+                        return e;
+                    }
                 }
+            } else {
+                Vec::new()
             };
-            match decoded {
-                Ok(v) => v,
-                Err(e) => {
-                    bump(S_COMMITS_REJ);
-                    return e;
-                }
-            }
-        } else {
-            Vec::new()
-        };
         // Rev 0.13: a transaction of struct_size >= sizeof(TransactionV13) carries the accessibility extras table.
-        let extras: &[AxExtraEntry] = if (t.struct_size as usize) >= std::mem::size_of::<TransactionV13>() {
-            let t13 = unsafe { &*(t as *const Transaction as *const TransactionV13) };
-            if t13.extra_count > MAX_AX_EXTRAS {
-                bump(S_COMMITS_REJ);
-                return E_TOO_LARGE;
-            }
-            match unsafe { tree::slice_of(t13.extras, t13.extra_count) } {
-                Ok(e) => e,
-                Err(e) => {
+        let extras: &[AxExtraEntry] =
+            if (t.struct_size as usize) >= std::mem::size_of::<TransactionV13>() {
+                let t13 = unsafe { &*(t as *const Transaction as *const TransactionV13) };
+                if t13.extra_count > MAX_AX_EXTRAS {
                     bump(S_COMMITS_REJ);
-                    return e;
+                    return E_TOO_LARGE;
                 }
-            }
-        } else {
-            &[]
-        };
-        let r = view::with_ui(|ui| unsafe { tree::commit_full(&mut ui.tree, &ui.runs, &ui.images, t, ranges, &paths, extras) });
+                match unsafe { tree::slice_of(t13.extras, t13.extra_count) } {
+                    Ok(e) => e,
+                    Err(e) => {
+                        bump(S_COMMITS_REJ);
+                        return e;
+                    }
+                }
+            } else {
+                &[]
+            };
+        let r = view::with_ui(|ui| unsafe {
+            tree::commit_full(
+                &mut ui.tree,
+                &ui.runs,
+                &ui.images,
+                t,
+                ranges,
+                &paths,
+                extras,
+            )
+        });
         PH_TREE.add(qpc_now() - t_start);
         match r {
             Err(e) => {
@@ -525,7 +566,8 @@ unsafe fn utf8<'a>(p: *const std::ffi::c_char, len: u32) -> Result<&'a str, Stat
     if p.is_null() {
         return Err(E_BAD_ARG);
     }
-    std::str::from_utf8(std::slice::from_raw_parts(p as *const u8, len as usize)).map_err(|_| E_BAD_ARG)
+    std::str::from_utf8(std::slice::from_raw_parts(p as *const u8, len as usize))
+        .map_err(|_| E_BAD_ARG)
 }
 
 #[no_mangle]
@@ -578,7 +620,11 @@ fn measure_core(r: &MeasureRequest, ext: Option<&text::Ext>, out: &mut MeasureRe
         text,
         family,
         locale,
-        weight: if r.font_weight == 0 { 400 } else { r.font_weight },
+        weight: if r.font_weight == 0 {
+            400
+        } else {
+            r.font_weight
+        },
         direction: r.direction,
         color: r.color,
         font_size: r.font_size,
@@ -643,7 +689,12 @@ fn measure_core(r: &MeasureRequest, ext: Option<&text::Ext>, out: &mut MeasureRe
 }
 
 #[no_mangle]
-pub extern "C" fn swr_text_run_cells(run: u64, cells: *mut CharCell, cap: u32, count: *mut u32) -> Status {
+pub extern "C" fn swr_text_run_cells(
+    run: u64,
+    cells: *mut CharCell,
+    cap: u32,
+    count: *mut u32,
+) -> Status {
     guard!({
         if count.is_null() || (cells.is_null() && cap > 0) {
             return E_BAD_ARG;
@@ -670,9 +721,21 @@ pub extern "C" fn swr_text_run_cells(run: u64, cells: *mut CharCell, cap: u32, c
 /// measurement scale, origin at the run's top-left, y down). Two-call convention: `*cmd_count` and `*pt_count` always receive the full
 /// totals (`pt_count` counts POINTS, x/y float pairs); only up to `cmd_cap` commands and `pt_cap` points are copied.
 #[no_mangle]
-pub extern "C" fn swr_text_run_outline(run: u64, cmds: *mut u8, cmd_cap: u32, pts: *mut f32, pt_cap: u32, cmd_count: *mut u32, pt_count: *mut u32) -> Status {
+pub extern "C" fn swr_text_run_outline(
+    run: u64,
+    cmds: *mut u8,
+    cmd_cap: u32,
+    pts: *mut f32,
+    pt_cap: u32,
+    cmd_count: *mut u32,
+    pt_count: *mut u32,
+) -> Status {
     guard!({
-        if cmd_count.is_null() || pt_count.is_null() || (cmds.is_null() && cmd_cap > 0) || (pts.is_null() && pt_cap > 0) {
+        if cmd_count.is_null()
+            || pt_count.is_null()
+            || (cmds.is_null() && cmd_cap > 0)
+            || (pts.is_null() && pt_cap > 0)
+        {
             return E_BAD_ARG;
         }
         if !on_ui_thread() {
@@ -800,7 +863,11 @@ pub extern "C" fn swr_request_modal(window: u64, req: *const ModalRequest) -> St
                 pending.buttons = r.buttons;
             }
             MODAL_MENU | MODAL_DIALOG => {
-                let max = if r.kind == MODAL_MENU { MODAL_ITEMS_MAX_MENU } else { MODAL_ITEMS_MAX_DIALOG };
+                let max = if r.kind == MODAL_MENU {
+                    MODAL_ITEMS_MAX_MENU
+                } else {
+                    MODAL_ITEMS_MAX_DIALOG
+                };
                 if r.item_count == 0 {
                     return E_BAD_ARG;
                 }
@@ -832,7 +899,11 @@ pub extern "C" fn swr_request_modal(window: u64, req: *const ModalRequest) -> St
                         }
                         any_selectable = true;
                     }
-                    pending.items.push(view::ModalItemOwned { id: it.id, text, flags: it.flags });
+                    pending.items.push(view::ModalItemOwned {
+                        id: it.id,
+                        text,
+                        flags: it.flags,
+                    });
                 }
                 if !any_selectable {
                     return E_BAD_ARG;
@@ -881,7 +952,9 @@ pub extern "C" fn swr_image_register(
         // sprites are BGRA (gpui platform.rs Image::to_image_data does the same swap).
         let mut px = Vec::with_capacity((row * height as u64) as usize);
         for y in 0..height as u64 {
-            let line = unsafe { std::slice::from_raw_parts(rgba.add((y * stride) as usize), row as usize) };
+            let line = unsafe {
+                std::slice::from_raw_parts(rgba.add((y * stride) as usize), row as usize)
+            };
             for p in line.chunks_exact(4) {
                 px.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
             }
@@ -889,7 +962,9 @@ pub extern "C" fn swr_image_register(
         let Some(buf) = image::RgbaImage::from_raw(width, height, px) else {
             return E_BAD_ARG;
         };
-        let img = Arc::new(crate::text::TrackedImage::new(gpui::RenderImage::new(vec![image::Frame::new(buf)])));
+        let img = Arc::new(crate::text::TrackedImage::new(gpui::RenderImage::new(
+            vec![image::Frame::new(buf)],
+        )));
         match view::with_ui(|ui| ui.images.insert(img)) {
             Err(e) | Ok(Err(e)) => e,
             Ok(Ok(h)) => {
@@ -1001,7 +1076,11 @@ pub extern "C" fn swr_bootstrap_query_v08(out: *mut BootstrapInfoV08, caller_siz
         }
         unsafe {
             *out = BootstrapInfoV08 {
-                v07: bootstrap_v07_with(ABI_MINOR_V08, std::mem::size_of::<ApiV08>() as u32, API_V08_FN_COUNT),
+                v07: bootstrap_v07_with(
+                    ABI_MINOR_V08,
+                    std::mem::size_of::<ApiV08>() as u32,
+                    API_V08_FN_COUNT,
+                ),
                 measure_request_v08_size: std::mem::size_of::<MeasureRequestV08>() as u32,
                 measure_result_v08_size: std::mem::size_of::<MeasureResultV08>() as u32,
                 run_face_size: std::mem::size_of::<RunFace>() as u32,
@@ -1024,7 +1103,10 @@ pub extern "C" fn swr_bootstrap_query_v09(out: *mut BootstrapInfoV09, caller_siz
             return E_BAD_ARG;
         }
         let mut v08 = std::mem::MaybeUninit::<BootstrapInfoV08>::uninit();
-        let rc = swr_bootstrap_query_v08(v08.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV08>() as u32);
+        let rc = swr_bootstrap_query_v08(
+            v08.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV08>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1052,7 +1134,10 @@ pub extern "C" fn swr_bootstrap_query_v10(out: *mut BootstrapInfoV10, caller_siz
             return E_BAD_ARG;
         }
         let mut v09 = std::mem::MaybeUninit::<BootstrapInfoV09>::uninit();
-        let rc = swr_bootstrap_query_v09(v09.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV09>() as u32);
+        let rc = swr_bootstrap_query_v09(
+            v09.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV09>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1060,7 +1145,11 @@ pub extern "C" fn swr_bootstrap_query_v10(out: *mut BootstrapInfoV10, caller_siz
         v09.v08.v07.base.abi_minor = ABI_MINOR_V10;
         v09.v08.v07.base.struct_size = need;
         unsafe {
-            *out = BootstrapInfoV10 { v09, run_options_v10_size: std::mem::size_of::<RunOptionsV10>() as u32, reserved: 0 };
+            *out = BootstrapInfoV10 {
+                v09,
+                run_options_v10_size: std::mem::size_of::<RunOptionsV10>() as u32,
+                reserved: 0,
+            };
         }
         SWR_OK
     })
@@ -1076,7 +1165,10 @@ pub extern "C" fn swr_bootstrap_query_v11(out: *mut BootstrapInfoV11, caller_siz
             return E_BAD_ARG;
         }
         let mut v10 = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
-        let rc = swr_bootstrap_query_v10(v10.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV10>() as u32);
+        let rc = swr_bootstrap_query_v10(
+            v10.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV10>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1084,7 +1176,11 @@ pub extern "C" fn swr_bootstrap_query_v11(out: *mut BootstrapInfoV11, caller_siz
         v10.v09.v08.v07.base.abi_minor = ABI_MINOR_V11;
         v10.v09.v08.v07.base.struct_size = need;
         unsafe {
-            *out = BootstrapInfoV11 { v10, wheel_delta: WHEEL_DELTA as u32, reserved: 0 };
+            *out = BootstrapInfoV11 {
+                v10,
+                wheel_delta: WHEEL_DELTA as u32,
+                reserved: 0,
+            };
         }
         SWR_OK
     })
@@ -1100,7 +1196,10 @@ pub extern "C" fn swr_bootstrap_query_v12(out: *mut BootstrapInfoV12, caller_siz
             return E_BAD_ARG;
         }
         let mut v11 = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
-        let rc = swr_bootstrap_query_v11(v11.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV11>() as u32);
+        let rc = swr_bootstrap_query_v11(
+            v11.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV11>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1128,7 +1227,10 @@ pub extern "C" fn swr_bootstrap_query_v13(out: *mut BootstrapInfoV13, caller_siz
             return E_BAD_ARG;
         }
         let mut v12 = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
-        let rc = swr_bootstrap_query_v12(v12.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV12>() as u32);
+        let rc = swr_bootstrap_query_v12(
+            v12.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV12>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1156,7 +1258,10 @@ pub extern "C" fn swr_bootstrap_query_v14(out: *mut BootstrapInfoV14, caller_siz
             return E_BAD_ARG;
         }
         let mut v13 = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
-        let rc = swr_bootstrap_query_v13(v13.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV13>() as u32);
+        let rc = swr_bootstrap_query_v13(
+            v13.as_mut_ptr(),
+            std::mem::size_of::<BootstrapInfoV13>() as u32,
+        );
         if rc != SWR_OK {
             return rc;
         }
@@ -1169,7 +1274,11 @@ pub extern "C" fn swr_bootstrap_query_v14(out: *mut BootstrapInfoV14, caller_siz
             base.fn_count = API_V14_FN_COUNT;
         }
         unsafe {
-            *out = BootstrapInfoV14 { v13, caps: CAP_TEXT_OUTLINE, reserved: 0 };
+            *out = BootstrapInfoV14 {
+                v13,
+                caps: CAP_TEXT_OUTLINE,
+                reserved: 0,
+            };
         }
         SWR_OK
     })
@@ -1273,7 +1382,16 @@ fn family_faces(family: &str) -> (u32, Vec<faces::FaceEntry>) {
     if let Ok(reg) = font::REGISTRY.lock() {
         let entries = reg.family_entries(family);
         if !entries.is_empty() {
-            return (FONT_SRC_BUNDLED, entries.iter().map(|e| faces::FaceEntry { weight: e.meta.weight, italic: e.meta.italic }).collect());
+            return (
+                FONT_SRC_BUNDLED,
+                entries
+                    .iter()
+                    .map(|e| faces::FaceEntry {
+                        weight: e.meta.weight,
+                        italic: e.meta.italic,
+                    })
+                    .collect(),
+            );
         }
     }
     match dwr::system_faces(family) {
@@ -1300,15 +1418,28 @@ fn prepare(r: &MeasureRequestV08, family: &str) -> Result<Prepared, Status> {
     if r.feature_count as usize > FEATURES_MAX || r.fallback_count as usize > FALLBACKS_MAX {
         return Err(E_TOO_LARGE);
     }
-    if (r.feature_count > 0 && r.features.is_null()) || (r.fallback_count > 0 && r.fallbacks.is_null()) {
+    if (r.feature_count > 0 && r.features.is_null())
+        || (r.fallback_count > 0 && r.fallbacks.is_null())
+    {
         return Err(E_BAD_ARG);
     }
-    let floats = [r.weight_f, r.width_axis, r.opsz, r.slant, r.tracking_dip, r.kerning_dip, r.baseline_offset_dip];
+    let floats = [
+        r.weight_f,
+        r.width_axis,
+        r.opsz,
+        r.slant,
+        r.tracking_dip,
+        r.kerning_dip,
+        r.baseline_offset_dip,
+    ];
     if !floats.iter().all(|v| finite(*v)) || r.weight_f < 0.0 || r.weight_f > 1000.0 {
         return Err(E_BAD_ARG);
     }
-    let raw_features: &[Feature] =
-        if r.feature_count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(r.features, r.feature_count as usize) } };
+    let raw_features: &[Feature] = if r.feature_count == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(r.features, r.feature_count as usize) }
+    };
     let features = faces::features_from(raw_features)?;
     let mut fallback_names: Vec<String> = Vec::new();
     if r.fallback_count > 0 {
@@ -1336,7 +1467,10 @@ fn prepare(r: &MeasureRequestV08, family: &str) -> Result<Prepared, Status> {
     // Fallbacks: system families only (gpui resolves them in the system collection and skips the rest, G13).
     let mut kept: Vec<String> = Vec::new();
     for name in fallback_names {
-        let bundled = font::REGISTRY.lock().map(|g| !g.family_entries(&name).is_empty()).unwrap_or(false);
+        let bundled = font::REGISTRY
+            .lock()
+            .map(|g| !g.family_entries(&name).is_empty())
+            .unwrap_or(false);
         if !bundled && dwr::family_present(&name) {
             kept.push(name);
         } else {
@@ -1355,7 +1489,13 @@ fn prepare(r: &MeasureRequestV08, family: &str) -> Result<Prepared, Status> {
         r.base.font_weight
     };
     let (_, list) = family_faces(family);
-    let pick = faces::pick_face(&list, want_weight, r.italic != 0, r.simulations & SIM_FORBID_BOLD != 0, r.simulations & SIM_FORBID_OBLIQUE != 0);
+    let pick = faces::pick_face(
+        &list,
+        want_weight,
+        r.italic != 0,
+        r.simulations & SIM_FORBID_BOLD != 0,
+        r.simulations & SIM_FORBID_OBLIQUE != 0,
+    );
     ignored |= pick.ignored;
     if pick.found {
         applied |= M08_APPLIED_WEIGHT;
@@ -1403,7 +1543,10 @@ fn prepare(r: &MeasureRequestV08, family: &str) -> Result<Prepared, Status> {
 /// Rev 0.8. UI thread only. The 0.6 request plus weight, italic, tracking, kerning, OpenType features, a simulation policy,
 /// system fallback families and a baseline offset. A request that breaks a limit is rejected whole.
 #[no_mangle]
-pub extern "C" fn swr_measure_text_v08(req: *const MeasureRequestV08, out: *mut MeasureResultV08) -> Status {
+pub extern "C" fn swr_measure_text_v08(
+    req: *const MeasureRequestV08,
+    out: *mut MeasureResultV08,
+) -> Status {
     guard!({
         if req.is_null() || out.is_null() {
             return E_BAD_ARG;
@@ -1487,17 +1630,30 @@ fn build_run_faces(m: &text::Measured) -> Vec<RunFace> {
         System(dwr::FaceDesc),
         Unknown,
     }
-    let bundled = font::REGISTRY.lock().map(|g| g.family_entries(&face.family)).unwrap_or_default();
+    let bundled = font::REGISTRY
+        .lock()
+        .map(|g| g.family_entries(&face.family))
+        .unwrap_or_default();
     let primary = if !bundled.is_empty() {
-        let list: Vec<faces::FaceEntry> = bundled.iter().map(|e| faces::FaceEntry { weight: e.meta.weight, italic: e.meta.italic }).collect();
+        let list: Vec<faces::FaceEntry> = bundled
+            .iter()
+            .map(|e| faces::FaceEntry {
+                weight: e.meta.weight,
+                italic: e.meta.italic,
+            })
+            .collect();
         let p = faces::pick_face(&list, want_weight, face.italic, true, true);
-        let hit = bundled.iter().find(|e| e.meta.weight == p.weight && e.meta.italic == p.italic).unwrap_or(&bundled[0]);
+        let hit = bundled
+            .iter()
+            .find(|e| e.meta.weight == p.weight && e.meta.italic == p.italic)
+            .unwrap_or(&bundled[0]);
         Primary::Bundled(hit.clone())
     } else {
         match dwr::system_faces(&face.family) {
             Some(list) if !list.is_empty() => {
                 let p = faces::pick_face(&list, want_weight, face.italic, true, true);
-                dwr::describe(&face.family, p.weight, p.italic).map_or(Primary::Unknown, Primary::System)
+                dwr::describe(&face.family, p.weight, p.italic)
+                    .map_or(Primary::Unknown, Primary::System)
             }
             _ => Primary::Unknown,
         }
@@ -1563,7 +1719,12 @@ fn build_run_faces(m: &text::Measured) -> Vec<RunFace> {
 
 /// Rev 0.8. The faces of a retained run, per shaped sub-run. `*count` is always the total; `cap` entries are written.
 #[no_mangle]
-pub extern "C" fn swr_text_run_faces(run: u64, out: *mut RunFace, cap: u32, count: *mut u32) -> Status {
+pub extern "C" fn swr_text_run_faces(
+    run: u64,
+    out: *mut RunFace,
+    cap: u32,
+    count: *mut u32,
+) -> Status {
     guard!({
         if count.is_null() || (out.is_null() && cap > 0) {
             return E_BAD_ARG;
@@ -1604,7 +1765,14 @@ fn fill_metrics(out: &mut FaceMetrics, m: &faces::RawMetrics) {
 /// Rev 0.8. The face a request resolves to. Bundled families answer from the registered bytes, installed ones from
 /// DirectWrite. No window and no UI thread needed (it never touches gpui). An unknown family is SWR_OK with FACE_FOUND clear.
 #[no_mangle]
-pub extern "C" fn swr_font_face_metrics(family: *const u8, family_len: u32, weight: u32, _width_pct: u32, italic: u32, out: *mut FaceMetrics) -> Status {
+pub extern "C" fn swr_font_face_metrics(
+    family: *const u8,
+    family_len: u32,
+    weight: u32,
+    _width_pct: u32,
+    italic: u32,
+    out: *mut FaceMetrics,
+) -> Status {
     guard!({
         if family.is_null() || out.is_null() || family_len == 0 {
             return E_BAD_ARG;
@@ -1620,15 +1788,34 @@ pub extern "C" fn swr_font_face_metrics(family: *const u8, family_len: u32, weig
         m.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
         m.source = FONT_SRC_FALLBACK;
         let want = if weight == 0 { 400 } else { weight };
-        let bundled = font::REGISTRY.lock().map(|g| g.family_entries(name)).unwrap_or_default();
+        let bundled = font::REGISTRY
+            .lock()
+            .map(|g| g.family_entries(name))
+            .unwrap_or_default();
         if !bundled.is_empty() {
-            let list: Vec<faces::FaceEntry> = bundled.iter().map(|e| faces::FaceEntry { weight: e.meta.weight, italic: e.meta.italic }).collect();
+            let list: Vec<faces::FaceEntry> = bundled
+                .iter()
+                .map(|e| faces::FaceEntry {
+                    weight: e.meta.weight,
+                    italic: e.meta.italic,
+                })
+                .collect();
             let p = faces::pick_face(&list, want, italic != 0, false, false);
-            let hit = bundled.iter().find(|e| e.meta.weight == p.weight && e.meta.italic == (p.italic && list.iter().any(|f| f.italic))).unwrap_or(&bundled[0]);
+            let hit = bundled
+                .iter()
+                .find(|e| {
+                    e.meta.weight == p.weight
+                        && e.meta.italic == (p.italic && list.iter().any(|f| f.italic))
+                })
+                .unwrap_or(&bundled[0]);
             m.flags = FACE_FOUND | FACE_BUNDLED;
             m.source = FONT_SRC_BUNDLED;
             m.weight = hit.meta.weight;
-            m.style = if hit.meta.italic { STYLE_ITALIC } else { STYLE_NORMAL };
+            m.style = if hit.meta.italic {
+                STYLE_ITALIC
+            } else {
+                STYLE_NORMAL
+            };
             m.simulations = p.sim;
             m.sha256 = hit.sha256;
             faces::fill_cstr(&mut m.family, &hit.meta.family);
@@ -1639,7 +1826,9 @@ pub extern "C" fn swr_font_face_metrics(family: *const u8, family_len: u32, weig
             }
         } else if let Some(list) = dwr::system_faces(name).filter(|l| !l.is_empty()) {
             let p = faces::pick_face(&list, want, italic != 0, false, false);
-            let Some(d) = dwr::describe(name, p.weight, p.italic) else { return E_PLATFORM };
+            let Some(d) = dwr::describe(name, p.weight, p.italic) else {
+                return E_PLATFORM;
+            };
             m.flags = FACE_FOUND | if d.variable { FACE_VARIABLE } else { 0 };
             m.source = FONT_SRC_SYSTEM;
             m.weight = d.weight;
@@ -1753,7 +1942,10 @@ mod v08_tests {
     #[test]
     fn kern_one_reaches_the_gpui_font_on_the_v08_path() {
         // G15: gpui/DirectWrite leave kerning off; the host sends kern=1 on every Windows run and the renderer must pass it on.
-        let kern = [Feature { tag: tag(b'k', b'e', b'r', b'n'), value: 1 }];
+        let kern = [Feature {
+            tag: tag(b'k', b'e', b'r', b'n'),
+            value: 1,
+        }];
         let mut r = req();
         r.feature_count = 1;
         r.features = kern.as_ptr();
@@ -1815,18 +2007,33 @@ mod v08_tests {
     #[test]
     fn bootstrap_v10_extends_v09_and_reports_minor_10() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
-        assert_eq!(swr_bootstrap_query_v10(b.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV10>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v10(
+                b.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV10>() as u32
+            ),
+            SWR_OK
+        );
         let b = unsafe { b.assume_init() };
         assert_eq!(b.v09.v08.v07.base.abi_minor, 10);
         assert_eq!(b.v09.v08.v07.base.struct_size, 136);
         assert_eq!(b.run_options_v10_size, 48);
         // The 0.9 and 0.8 views are untouched and the table is the 0.8 one.
         let mut v9 = std::mem::MaybeUninit::<BootstrapInfoV09>::uninit();
-        assert_eq!(swr_bootstrap_query_v09(v9.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV09>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v09(
+                v9.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV09>() as u32
+            ),
+            SWR_OK
+        );
         assert_eq!(unsafe { v9.assume_init() }.v08.v07.base.abi_minor, 9);
         assert_eq!(b.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v09.v08.v07.base.fn_count, 22);
-        assert_eq!(swr_bootstrap_query_v10(std::ptr::null_mut(), 136), E_BAD_ARG);
+        assert_eq!(
+            swr_bootstrap_query_v10(std::ptr::null_mut(), 136),
+            E_BAD_ARG
+        );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
         assert_eq!(swr_bootstrap_query_v10(small.as_mut_ptr(), 128), E_BAD_ARG);
     }
@@ -1834,18 +2041,33 @@ mod v08_tests {
     #[test]
     fn bootstrap_v11_extends_v10_and_reports_minor_11() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
-        assert_eq!(swr_bootstrap_query_v11(b.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV11>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v11(
+                b.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV11>() as u32
+            ),
+            SWR_OK
+        );
         let b = unsafe { b.assume_init() };
         assert_eq!(b.v10.v09.v08.v07.base.abi_minor, 11);
         assert_eq!(b.v10.v09.v08.v07.base.struct_size, 144);
         assert_eq!(b.wheel_delta, 120);
         // The 0.10 view is untouched and the table is the 0.8 one.
         let mut v10 = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
-        assert_eq!(swr_bootstrap_query_v10(v10.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV10>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v10(
+                v10.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV10>() as u32
+            ),
+            SWR_OK
+        );
         assert_eq!(unsafe { v10.assume_init() }.v09.v08.v07.base.abi_minor, 10);
         assert_eq!(b.v10.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v10.v09.v08.v07.base.fn_count, 22);
-        assert_eq!(swr_bootstrap_query_v11(std::ptr::null_mut(), 144), E_BAD_ARG);
+        assert_eq!(
+            swr_bootstrap_query_v11(std::ptr::null_mut(), 144),
+            E_BAD_ARG
+        );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
         assert_eq!(swr_bootstrap_query_v11(small.as_mut_ptr(), 136), E_BAD_ARG);
     }
@@ -1853,7 +2075,13 @@ mod v08_tests {
     #[test]
     fn bootstrap_v12_extends_v11_and_reports_minor_12() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
-        assert_eq!(swr_bootstrap_query_v12(b.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV12>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v12(
+                b.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV12>() as u32
+            ),
+            SWR_OK
+        );
         let b = unsafe { b.assume_init() };
         assert_eq!(b.v11.v10.v09.v08.v07.base.abi_minor, 12);
         assert_eq!(b.v11.v10.v09.v08.v07.base.struct_size, 152);
@@ -1861,11 +2089,23 @@ mod v08_tests {
         assert_eq!(b.transaction_v12_size, 128);
         // The 0.11 view is untouched and the table is the 0.8 one.
         let mut v11 = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
-        assert_eq!(swr_bootstrap_query_v11(v11.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV11>() as u32), SWR_OK);
-        assert_eq!(unsafe { v11.assume_init() }.v10.v09.v08.v07.base.abi_minor, 11);
+        assert_eq!(
+            swr_bootstrap_query_v11(
+                v11.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV11>() as u32
+            ),
+            SWR_OK
+        );
+        assert_eq!(
+            unsafe { v11.assume_init() }.v10.v09.v08.v07.base.abi_minor,
+            11
+        );
         assert_eq!(b.v11.v10.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v11.v10.v09.v08.v07.base.fn_count, 22);
-        assert_eq!(swr_bootstrap_query_v12(std::ptr::null_mut(), 152), E_BAD_ARG);
+        assert_eq!(
+            swr_bootstrap_query_v12(std::ptr::null_mut(), 152),
+            E_BAD_ARG
+        );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
         assert_eq!(swr_bootstrap_query_v12(small.as_mut_ptr(), 144), E_BAD_ARG);
     }
@@ -1873,7 +2113,13 @@ mod v08_tests {
     #[test]
     fn bootstrap_v13_extends_v12_and_reports_minor_13() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
-        assert_eq!(swr_bootstrap_query_v13(b.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV13>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v13(
+                b.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV13>() as u32
+            ),
+            SWR_OK
+        );
         let b = unsafe { b.assume_init() };
         assert_eq!(b.v12.v11.v10.v09.v08.v07.base.abi_minor, 13);
         assert_eq!(b.v12.v11.v10.v09.v08.v07.base.struct_size, 160);
@@ -1884,9 +2130,28 @@ mod v08_tests {
         assert_eq!(b.v12.v11.v10.v09.v08.v07.base.fn_count, 22);
         // The 0.12 view still reports 12.
         let mut v12 = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
-        assert_eq!(swr_bootstrap_query_v12(v12.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV12>() as u32), SWR_OK);
-        assert_eq!(unsafe { v12.assume_init() }.v11.v10.v09.v08.v07.base.abi_minor, 12);
-        assert_eq!(swr_bootstrap_query_v13(std::ptr::null_mut(), 160), E_BAD_ARG);
+        assert_eq!(
+            swr_bootstrap_query_v12(
+                v12.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV12>() as u32
+            ),
+            SWR_OK
+        );
+        assert_eq!(
+            unsafe { v12.assume_init() }
+                .v11
+                .v10
+                .v09
+                .v08
+                .v07
+                .base
+                .abi_minor,
+            12
+        );
+        assert_eq!(
+            swr_bootstrap_query_v13(std::ptr::null_mut(), 160),
+            E_BAD_ARG
+        );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
         assert_eq!(swr_bootstrap_query_v13(small.as_mut_ptr(), 152), E_BAD_ARG);
     }
@@ -1894,7 +2159,13 @@ mod v08_tests {
     #[test]
     fn bootstrap_v14_extends_v13_reports_minor_14_and_the_outline_capability() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV14>::uninit();
-        assert_eq!(swr_bootstrap_query_v14(b.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV14>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v14(
+                b.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV14>() as u32
+            ),
+            SWR_OK
+        );
         let b = unsafe { b.assume_init() };
         let base = &b.v13.v12.v11.v10.v09.v08.v07.base;
         assert_eq!(base.abi_minor, 14);
@@ -1906,11 +2177,20 @@ mod v08_tests {
         assert_eq!(b.v13.transaction_v13_size, 144);
         // The 0.13 view still reports 13 and the 184-byte table.
         let mut v13 = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
-        assert_eq!(swr_bootstrap_query_v13(v13.as_mut_ptr(), std::mem::size_of::<BootstrapInfoV13>() as u32), SWR_OK);
+        assert_eq!(
+            swr_bootstrap_query_v13(
+                v13.as_mut_ptr(),
+                std::mem::size_of::<BootstrapInfoV13>() as u32
+            ),
+            SWR_OK
+        );
         let v13 = unsafe { v13.assume_init() };
         assert_eq!(v13.v12.v11.v10.v09.v08.v07.base.abi_minor, 13);
         assert_eq!(v13.v12.v11.v10.v09.v08.v07.base.api_table_size, 184);
-        assert_eq!(swr_bootstrap_query_v14(std::ptr::null_mut(), 168), E_BAD_ARG);
+        assert_eq!(
+            swr_bootstrap_query_v14(std::ptr::null_mut(), 168),
+            E_BAD_ARG
+        );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV14>::uninit();
         assert_eq!(swr_bootstrap_query_v14(small.as_mut_ptr(), 160), E_BAD_ARG);
     }
@@ -1918,17 +2198,26 @@ mod v08_tests {
     #[test]
     fn api_v14_table_adds_the_outline_entry_and_keeps_the_08_prefix() {
         let mut t = std::mem::MaybeUninit::<ApiV14>::zeroed();
-        assert_eq!(swr_get_api_v14(t.as_mut_ptr(), std::mem::size_of::<ApiV14>() as u32), SWR_OK);
+        assert_eq!(
+            swr_get_api_v14(t.as_mut_ptr(), std::mem::size_of::<ApiV14>() as u32),
+            SWR_OK
+        );
         let t = unsafe { t.assume_init() };
         assert_eq!(t.v08.struct_size, 192);
         assert!(t.text_run_outline as usize == swr_text_run_outline as usize);
         assert!(t.v08.text_run_cells as usize == swr_text_run_cells as usize);
         // A 184-byte caller gets the 0.8 table only; smaller is E_ABI.
         let mut small = std::mem::MaybeUninit::<ApiV08>::zeroed();
-        assert_eq!(swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 184), SWR_OK);
+        assert_eq!(
+            swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 184),
+            SWR_OK
+        );
         assert_eq!(unsafe { small.assume_init() }.struct_size, 184);
         assert_eq!(swr_get_api_v14(std::ptr::null_mut(), 192), E_ABI);
-        assert_eq!(swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 176), E_ABI);
+        assert_eq!(
+            swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 176),
+            E_ABI
+        );
     }
 
     #[test]
@@ -1936,20 +2225,86 @@ mod v08_tests {
         let mut n = 0u32;
         let mut p = 0u32;
         let mut c = [0u8; 4];
-        assert_eq!(swr_text_run_outline(1, std::ptr::null_mut(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut(), &mut p), E_BAD_ARG);
-        assert_eq!(swr_text_run_outline(1, std::ptr::null_mut(), 0, std::ptr::null_mut(), 0, &mut n, std::ptr::null_mut()), E_BAD_ARG);
-        assert_eq!(swr_text_run_outline(1, std::ptr::null_mut(), 4, std::ptr::null_mut(), 0, &mut n, &mut p), E_BAD_ARG);
-        assert_eq!(swr_text_run_outline(1, c.as_mut_ptr(), 4, std::ptr::null_mut(), 2, &mut n, &mut p), E_BAD_ARG);
+        assert_eq!(
+            swr_text_run_outline(
+                1,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut p
+            ),
+            E_BAD_ARG
+        );
+        assert_eq!(
+            swr_text_run_outline(
+                1,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                0,
+                &mut n,
+                std::ptr::null_mut()
+            ),
+            E_BAD_ARG
+        );
+        assert_eq!(
+            swr_text_run_outline(
+                1,
+                std::ptr::null_mut(),
+                4,
+                std::ptr::null_mut(),
+                0,
+                &mut n,
+                &mut p
+            ),
+            E_BAD_ARG
+        );
+        assert_eq!(
+            swr_text_run_outline(
+                1,
+                c.as_mut_ptr(),
+                4,
+                std::ptr::null_mut(),
+                2,
+                &mut n,
+                &mut p
+            ),
+            E_BAD_ARG
+        );
         // No UI thread in a unit test.
-        assert_eq!(swr_text_run_outline(1, c.as_mut_ptr(), 4, std::ptr::null_mut(), 0, &mut n, &mut p), E_WRONG_THREAD);
+        assert_eq!(
+            swr_text_run_outline(
+                1,
+                c.as_mut_ptr(),
+                4,
+                std::ptr::null_mut(),
+                0,
+                &mut n,
+                &mut p
+            ),
+            E_WRONG_THREAD
+        );
     }
 
     #[test]
     fn cache_key_separates_an_extension_and_keeps_the_06_key() {
         let plain = text::cache_key(&base(None));
-        let kern = text::Ext { weight: 400.0, features: vec![("kern".into(), 1)], ..Default::default() };
-        let track = text::Ext { weight: 400.0, track_dip: 1.0, ..Default::default() };
-        let (a, b) = (text::cache_key(&base(Some(&kern))), text::cache_key(&base(Some(&track))));
+        let kern = text::Ext {
+            weight: 400.0,
+            features: vec![("kern".into(), 1)],
+            ..Default::default()
+        };
+        let track = text::Ext {
+            weight: 400.0,
+            track_dip: 1.0,
+            ..Default::default()
+        };
+        let (a, b) = (
+            text::cache_key(&base(Some(&kern))),
+            text::cache_key(&base(Some(&track))),
+        );
         assert_ne!(plain, a);
         assert_ne!(a, b);
         assert_eq!(plain, text::cache_key(&base(None)));
@@ -1957,7 +2312,12 @@ mod v08_tests {
 
     #[test]
     fn limits_are_rejected_whole() {
-        let many: Vec<Feature> = (0..17).map(|_| Feature { tag: tag(b'k', b'e', b'r', b'n'), value: 1 }).collect();
+        let many: Vec<Feature> = (0..17)
+            .map(|_| Feature {
+                tag: tag(b'k', b'e', b'r', b'n'),
+                value: 1,
+            })
+            .collect();
         let mut r = req();
         r.feature_count = 17;
         r.features = many.as_ptr();
@@ -1966,13 +2326,20 @@ mod v08_tests {
         assert!(prepare(&r, "Segoe UI").is_ok());
         let mut r = req();
         r.fallback_count = 9;
-        let s = [Str { ptr: b"Segoe UI".as_ptr() as *const _, len: 8, reserved: 0 }; 9];
+        let s = [Str {
+            ptr: b"Segoe UI".as_ptr() as *const _,
+            len: 8,
+            reserved: 0,
+        }; 9];
         r.fallbacks = s.as_ptr();
         assert_eq!(prepare(&r, "Segoe UI").err(), Some(E_TOO_LARGE));
         let mut r = req();
         r.feature_count = 1; // pointer left null
         assert_eq!(prepare(&r, "Segoe UI").err(), Some(E_BAD_ARG));
-        let bad = [Feature { tag: 0x0102_0304, value: 1 }];
+        let bad = [Feature {
+            tag: 0x0102_0304,
+            value: 1,
+        }];
         let mut r = req();
         r.feature_count = 1;
         r.features = bad.as_ptr();
@@ -1983,7 +2350,11 @@ mod v08_tests {
         let mut r = req();
         r.weight_f = 1001.0;
         assert_eq!(prepare(&r, "Segoe UI").err(), Some(E_BAD_ARG));
-        let empty = [Str { ptr: std::ptr::null(), len: 0, reserved: 0 }];
+        let empty = [Str {
+            ptr: std::ptr::null(),
+            len: 0,
+            reserved: 0,
+        }];
         let mut r = req();
         r.fallback_count = 1;
         r.fallbacks = empty.as_ptr();
@@ -1997,11 +2368,17 @@ mod v08_tests {
         r.opsz = 20.0;
         r.slant = 8.0;
         let p = prepare(&r, "Segoe UI").unwrap();
-        assert_eq!(p.ignored & (M08_IGN_WIDTH_AXIS | M08_IGN_OPSZ | M08_IGN_SLANT), M08_IGN_WIDTH_AXIS | M08_IGN_OPSZ | M08_IGN_SLANT);
+        assert_eq!(
+            p.ignored & (M08_IGN_WIDTH_AXIS | M08_IGN_OPSZ | M08_IGN_SLANT),
+            M08_IGN_WIDTH_AXIS | M08_IGN_OPSZ | M08_IGN_SLANT
+        );
         // wdth 100 and 0 are the default width: nothing to report.
         let mut r = req();
         r.width_axis = 100.0;
-        assert_eq!(prepare(&r, "Segoe UI").unwrap().ignored & M08_IGN_WIDTH_AXIS, 0);
+        assert_eq!(
+            prepare(&r, "Segoe UI").unwrap().ignored & M08_IGN_WIDTH_AXIS,
+            0
+        );
     }
 
     #[test]
@@ -2041,15 +2418,34 @@ mod v08_tests {
     #[test]
     fn private_fallback_is_reported_and_system_fallback_is_kept() {
         ensure_tinos();
-        let names = [Str { ptr: b"Tinos".as_ptr() as *const _, len: 5, reserved: 0 }, Str { ptr: b"Segoe UI".as_ptr() as *const _, len: 8, reserved: 0 }];
+        let names = [
+            Str {
+                ptr: b"Tinos".as_ptr() as *const _,
+                len: 5,
+                reserved: 0,
+            },
+            Str {
+                ptr: b"Segoe UI".as_ptr() as *const _,
+                len: 8,
+                reserved: 0,
+            },
+        ];
         let mut r = req();
         r.fallback_count = 2;
         r.fallbacks = names.as_ptr();
         let p = prepare(&r, "Segoe UI").unwrap();
-        assert_ne!(p.ignored & M08_IGN_FALLBACK_PRIVATE, 0, "a bundled family cannot be a fallback in gpui (G13)");
+        assert_ne!(
+            p.ignored & M08_IGN_FALLBACK_PRIVATE,
+            0,
+            "a bundled family cannot be a fallback in gpui (G13)"
+        );
         assert_eq!(p.ext.fallbacks, vec!["Segoe UI".to_string()]);
         // A family that is not installed is reported the same way (gpui would log and skip it).
-        let ghost = [Str { ptr: b"No Such Family SRProbe".as_ptr() as *const _, len: 22, reserved: 0 }];
+        let ghost = [Str {
+            ptr: b"No Such Family SRProbe".as_ptr() as *const _,
+            len: 22,
+            reserved: 0,
+        }];
         let mut r = req();
         r.fallback_count = 1;
         r.fallbacks = ghost.as_ptr();
@@ -2066,7 +2462,10 @@ mod v08_tests {
         r.baseline_offset_dip = 0.0;
         let p = prepare(&r, "Segoe UI").unwrap();
         assert_eq!(p.ext.track_dip, 2.0);
-        assert_eq!(p.ext.baseline_dip, None, "0 is a legal offset only with the flag set");
+        assert_eq!(
+            p.ext.baseline_dip, None,
+            "0 is a legal offset only with the flag set"
+        );
         r.flags = M08_BASELINE_OFFSET;
         let p = prepare(&r, "Segoe UI").unwrap();
         assert_eq!(p.ext.baseline_dip, Some(0.0));
@@ -2074,7 +2473,18 @@ mod v08_tests {
     }
 
     fn rec(primary: bool, notdef: u32, gid: u32) -> text::RunRec {
-        text::RunRec { font_id: if primary { 1 } else { 2 }, primary, req_family: primary.then(|| "Tinos".to_string()), utf8_start: 0, utf8_len: 3, glyphs: 3, notdef, first_char: 'A' as u32, first_gid: gid, ..Default::default() }
+        text::RunRec {
+            font_id: if primary { 1 } else { 2 },
+            primary,
+            req_family: primary.then(|| "Tinos".to_string()),
+            utf8_start: 0,
+            utf8_len: 3,
+            glyphs: 3,
+            notdef,
+            first_char: 'A' as u32,
+            first_gid: gid,
+            ..Default::default()
+        }
     }
 
     fn measured(family: &str, runs: Vec<text::RunRec>) -> text::Measured {
@@ -2095,7 +2505,13 @@ mod v08_tests {
             src: None,
             ext: text::MeasuredExt {
                 runs,
-                face: text::FaceReq { family: family.into(), weight: 400.0, italic: false, sim: 0, fallbacks: vec![] },
+                face: text::FaceReq {
+                    family: family.into(),
+                    weight: 400.0,
+                    italic: false,
+                    sim: 0,
+                    fallbacks: vec![],
+                },
                 ..Default::default()
             },
         }
@@ -2107,8 +2523,14 @@ mod v08_tests {
         let faces = build_run_faces(&measured("Tinos", vec![rec(true, 0, 36)]));
         assert_eq!(faces.len(), 1);
         let f = &faces[0];
-        assert_eq!(f.flags & (RUNFACE_PRIMARY | RUNFACE_BUNDLED), RUNFACE_PRIMARY | RUNFACE_BUNDLED);
-        assert_eq!(f.sha256, tinos.sha256, "the per-run face hash equals the registered file's SHA-256");
+        assert_eq!(
+            f.flags & (RUNFACE_PRIMARY | RUNFACE_BUNDLED),
+            RUNFACE_PRIMARY | RUNFACE_BUNDLED
+        );
+        assert_eq!(
+            f.sha256, tinos.sha256,
+            "the per-run face hash equals the registered file's SHA-256"
+        );
         assert_eq!(f.sha256, font::sha256(TINOS));
         assert_eq!(&f.family[..5], b"Tinos");
         assert_eq!(&f.ps_name[..13], b"Tinos-Regular");
@@ -2140,7 +2562,10 @@ mod v08_tests {
         assert_eq!(f.flags & RUNFACE_BUNDLED, 0);
         assert_ne!(f.version[0], 0);
         assert_ne!(f.ps_name[0], 0);
-        assert_eq!(f.sha256, [0u8; 32], "installed faces have no registered hash");
+        assert_eq!(
+            f.sha256, [0u8; 32],
+            "installed faces have no registered hash"
+        );
     }
 
     #[test]
@@ -2152,7 +2577,15 @@ mod v08_tests {
         assert_eq!(rc, SWR_OK);
         assert_eq!(out.flags, FACE_FOUND | FACE_BUNDLED);
         assert_eq!(out.source, FONT_SRC_BUNDLED);
-        assert_eq!((out.units_per_em, out.hhea_ascent, out.hhea_descent, out.hhea_line_gap), (2048, 1825, -443, 87));
+        assert_eq!(
+            (
+                out.units_per_em,
+                out.hhea_ascent,
+                out.hhea_descent,
+                out.hhea_line_gap
+            ),
+            (2048, 1825, -443, 87)
+        );
         assert_eq!(out.sha256, tinos.sha256);
         assert_eq!(out.simulations, 0);
         // A bold request on Regular-only Tinos reports the simulation DirectWrite would apply.
@@ -2161,7 +2594,10 @@ mod v08_tests {
         // Too small a struct is refused whole.
         let mut small: FaceMetrics = unsafe { std::mem::zeroed() };
         small.struct_size = 8;
-        assert_eq!(swr_font_face_metrics(b"Tinos".as_ptr(), 5, 400, 0, 0, &mut small), E_ABI);
+        assert_eq!(
+            swr_font_face_metrics(b"Tinos".as_ptr(), 5, 400, 0, 0, &mut small),
+            E_ABI
+        );
     }
 
     #[test]
@@ -2169,7 +2605,10 @@ mod v08_tests {
         let mut out: FaceMetrics = unsafe { std::mem::zeroed() };
         out.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
         let name = b"No Such Family SRProbe";
-        assert_eq!(swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out), SWR_OK);
+        assert_eq!(
+            swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out),
+            SWR_OK
+        );
         assert_eq!(out.flags, 0);
         assert_eq!(out.source, FONT_SRC_FALLBACK);
     }
@@ -2179,7 +2618,10 @@ mod v08_tests {
         let mut out: FaceMetrics = unsafe { std::mem::zeroed() };
         out.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
         let name = b"Segoe UI";
-        assert_eq!(swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out), SWR_OK);
+        assert_eq!(
+            swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out),
+            SWR_OK
+        );
         assert_eq!(out.flags & FACE_FOUND, FACE_FOUND);
         assert_eq!(out.source, FONT_SRC_SYSTEM);
         assert_eq!(out.units_per_em, 2048);
@@ -2196,25 +2638,38 @@ mod v08_tests {
         assert_eq!(&s.entries[0].name[..8], b"Segoe UI");
         assert_eq!(s.flags & SYSFONT_SEGOE_UI != 0, s.entries[0].present != 0);
         assert_eq!(s.flags & SYSFONT_SITKA != 0, s.entries[5].present != 0);
-        assert_eq!(s.flags & SYSFONT_SEGOE_VARIABLE != 0, s.entries[1].present != 0 && s.entries[2].present != 0 && s.entries[3].present != 0);
+        assert_eq!(
+            s.flags & SYSFONT_SEGOE_VARIABLE != 0,
+            s.entries[1].present != 0 && s.entries[2].present != 0 && s.entries[3].present != 0
+        );
         assert!(s.family_count > 10);
     }
 
     #[test]
     fn discovery_exports_describe_the_08_view_and_leave_the_07_view_alone() {
         let mut b: BootstrapInfoV08 = unsafe { std::mem::zeroed() };
-        assert_eq!(swr_bootstrap_query_v08(&mut b, 119), E_BAD_ARG, "a caller smaller than the view gets nothing");
+        assert_eq!(
+            swr_bootstrap_query_v08(&mut b, 119),
+            E_BAD_ARG,
+            "a caller smaller than the view gets nothing"
+        );
         assert_eq!(swr_bootstrap_query_v08(&mut b, 120), SWR_OK);
         assert_eq!(b.v07.base.abi_minor, 8);
         assert_eq!(b.v07.base.api_table_size, 184);
         assert_eq!(b.v07.base.fn_count, 22);
         assert_eq!(b.measure_request_v08_size, 160);
         assert_eq!(b.measure_result_v08_size, 88);
-        assert_eq!((b.run_face_size, b.face_metrics_size, b.system_fonts_size), (296, 456, 720));
+        assert_eq!(
+            (b.run_face_size, b.face_metrics_size, b.system_fonts_size),
+            (296, 456, 720)
+        );
         // The 0.7 and 0.6 views are exactly what they were.
         let mut v7: BootstrapInfoV07 = unsafe { std::mem::zeroed() };
         assert_eq!(swr_bootstrap_query_v07(&mut v7, 96), SWR_OK);
-        assert_eq!((v7.base.abi_minor, v7.base.api_table_size, v7.base.fn_count), (7, 152, 18));
+        assert_eq!(
+            (v7.base.abi_minor, v7.base.api_table_size, v7.base.fn_count),
+            (7, 152, 18)
+        );
         let mut v6: BootstrapInfo = unsafe { std::mem::zeroed() };
         assert_eq!(swr_bootstrap_query(&mut v6, 88), SWR_OK);
         assert_eq!((v6.abi_minor, v6.api_table_size, v6.fn_count), (6, 136, 16));

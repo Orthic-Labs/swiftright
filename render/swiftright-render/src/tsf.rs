@@ -15,18 +15,24 @@ use std::ffi::c_void;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 
-use windows::core::{implement, Interface, Ref, BOOL, GUID, HRESULT, IUnknown, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG, E_NOTIMPL, E_UNEXPECTED, HWND, RECT, S_FALSE, S_OK};
+use windows::core::{implement, IUnknown, Interface, Ref, BOOL, GUID, HRESULT, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{
+    E_FAIL, E_INVALIDARG, E_NOTIMPL, E_UNEXPECTED, HWND, RECT, S_FALSE, S_OK,
+};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoUninitialize, IDataObject, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+    CoCreateInstance, CoInitializeEx, CoUninitialize, IDataObject, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::UI::TextServices::{
-    CLSID_TF_InputProcessorProfiles, CLSID_TF_ThreadMgr, GUID_TFCAT_TIP_KEYBOARD, ITextStoreACP, ITextStoreACPSink, ITextStoreACP_Impl, ITfCompositionView, ITfContext,
-    ITfContextOwnerCompositionServices, ITfContextOwnerCompositionSink, ITfContextOwnerCompositionSink_Impl,
-    ITfCandidateListUIElement, ITfCandidateListUIElementBehavior, ITfDocumentMgr, ITfInputProcessorProfileMgr, ITfIntegratableCandidateListUIElement, ITfRange,
-    ITfSource, ITfThreadMgr, ITfUIElementMgr, ITfUIElementSink,
-    ITfUIElementSink_Impl, TEXT_STORE_LOCK_FLAGS, TEXT_STORE_TEXT_CHANGE_FLAGS, TS_ATTRVAL, TS_LC_CHANGE, TS_LC_CREATE, TS_LC_DESTROY, TS_RUNINFO, TS_RT_PLAIN,
-    TS_SELECTIONSTYLE, TS_SELECTION_ACP, TS_STATUS, TS_TEXTCHANGE, TS_AE_END, TS_AE_START,
+    CLSID_TF_InputProcessorProfiles, CLSID_TF_ThreadMgr, ITextStoreACP, ITextStoreACPSink,
+    ITextStoreACP_Impl, ITfCandidateListUIElement, ITfCandidateListUIElementBehavior,
+    ITfCompositionView, ITfContext, ITfContextOwnerCompositionServices,
+    ITfContextOwnerCompositionSink, ITfContextOwnerCompositionSink_Impl, ITfDocumentMgr,
+    ITfInputProcessorProfileMgr, ITfIntegratableCandidateListUIElement, ITfRange, ITfSource,
+    ITfThreadMgr, ITfUIElementMgr, ITfUIElementSink, ITfUIElementSink_Impl,
+    GUID_TFCAT_TIP_KEYBOARD, TEXT_STORE_LOCK_FLAGS, TEXT_STORE_TEXT_CHANGE_FLAGS, TS_AE_END,
+    TS_AE_START, TS_ATTRVAL, TS_LC_CHANGE, TS_LC_CREATE, TS_LC_DESTROY, TS_RT_PLAIN, TS_RUNINFO,
+    TS_SELECTIONSTYLE, TS_SELECTION_ACP, TS_STATUS, TS_TEXTCHANGE,
 };
 
 use crate::cand::CandState;
@@ -86,7 +92,9 @@ pub fn enabled() -> bool {
 /// the UI element sink hides the system candidate list (pbShow=FALSE) and records its contents for `uiless_candidates`.
 pub fn uiless() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| enabled() && std::env::var("SWIFTRIGHT_IME_UILESS").map_or(false, |v| v == "1"))
+    *ON.get_or_init(|| {
+        enabled() && std::env::var("SWIFTRIGHT_IME_UILESS").map_or(false, |v| v == "1")
+    })
 }
 
 static LOG_BUDGET: AtomicU32 = AtomicU32::new(600);
@@ -190,7 +198,12 @@ impl State {
         for u in &text {
             h = (h ^ *u as u64).wrapping_mul(0x0000_0100_0000_01b3);
         }
-        Some(Known { valid: true, sel, len: text.len() as u32, hash: h })
+        Some(Known {
+            valid: true,
+            sel,
+            len: text.len() as u32,
+            hash: h,
+        })
     }
 
     fn refresh_known(&self) {
@@ -265,17 +278,36 @@ impl State {
         let mask = self.mask.get();
         if new.len != old.len || new.hash != old.hash {
             if mask & TS_AS_TEXT_CHANGE != 0 {
-                let ch = TS_TEXTCHANGE { acpStart: 0, acpOldEnd: old.len as i32, acpNewEnd: new.len as i32 };
+                let ch = TS_TEXTCHANGE {
+                    acpStart: 0,
+                    acpOldEnd: old.len as i32,
+                    acpNewEnd: new.len as i32,
+                };
                 let r = unsafe { sink.OnTextChange(TEXT_STORE_TEXT_CHANGE_FLAGS(0), &ch) };
-                tsf_log_capped!("tsf_text_change old_len={} new_len={} hr=0x{:08X}", old.len, new.len, hr_of(&r));
+                tsf_log_capped!(
+                    "tsf_text_change old_len={} new_len={} hr=0x{:08X}",
+                    old.len,
+                    new.len,
+                    hr_of(&r)
+                );
             }
             if mask & TS_AS_SEL_CHANGE != 0 {
                 let r = unsafe { sink.OnSelectionChange() };
-                tsf_log_capped!("tsf_selection_change sel={},{} hr=0x{:08X}", new.sel.0, new.sel.1, hr_of(&r));
+                tsf_log_capped!(
+                    "tsf_selection_change sel={},{} hr=0x{:08X}",
+                    new.sel.0,
+                    new.sel.1,
+                    hr_of(&r)
+                );
             }
         } else if mask & TS_AS_SEL_CHANGE != 0 {
             let r = unsafe { sink.OnSelectionChange() };
-            tsf_log_capped!("tsf_selection_change sel={},{} hr=0x{:08X}", new.sel.0, new.sel.1, hr_of(&r));
+            tsf_log_capped!(
+                "tsf_selection_change sel={},{} hr=0x{:08X}",
+                new.sel.0,
+                new.sel.1,
+                hr_of(&r)
+            );
         }
     }
 }
@@ -301,14 +333,23 @@ impl TextStore {
                 Some((ms, me)) if start <= me && end >= ms => (ms.min(start), me.max(end)),
                 _ => (start, end),
             };
-            let piece = |a: u32, b: u32| if a < b { view::tsf_host_text(a, b).map(|t| t.0) } else { Some(Vec::new()) };
+            let piece = |a: u32, b: u32| {
+                if a < b {
+                    view::tsf_host_text(a, b).map(|t| t.0)
+                } else {
+                    Some(Vec::new())
+                }
+            };
             match (piece(ms, start), piece(end, me)) {
                 (Some(pre), Some(post)) => {
                     let mut full = pre;
                     full.extend_from_slice(text);
                     full.extend_from_slice(&post);
                     let caret = (start - ms) + n;
-                    tsf_log_capped!("tsf_edit marked range={start},{end} n={n} mark={ms},{me} mark_len={}", full.len());
+                    tsf_log_capped!(
+                        "tsf_edit marked range={start},{end} n={n} mark={ms},{me} mark_len={}",
+                        full.len()
+                    );
                     view::tsf_host_replace_and_mark(Some((ms, me)), &full, Some((caret, caret)))
                 }
                 _ => false,
@@ -320,13 +361,22 @@ impl TextStore {
         if !ok {
             return err(E_FAIL);
         }
-        Ok(TS_TEXTCHANGE { acpStart: start as i32, acpOldEnd: end as i32, acpNewEnd: (start + n) as i32 })
+        Ok(TS_TEXTCHANGE {
+            acpStart: start as i32,
+            acpOldEnd: end as i32,
+            acpNewEnd: (start + n) as i32,
+        })
     }
 }
 
 #[allow(non_snake_case)]
 impl ITextStoreACP_Impl for TextStore_Impl {
-    fn AdviseSink(&self, riid: *const GUID, punk: Ref<'_, IUnknown>, dwmask: u32) -> windows::core::Result<()> {
+    fn AdviseSink(
+        &self,
+        riid: *const GUID,
+        punk: Ref<'_, IUnknown>,
+        dwmask: u32,
+    ) -> windows::core::Result<()> {
         if riid.is_null() || unsafe { *riid } != ITextStoreACPSink::IID {
             return err(E_INVALIDARG);
         }
@@ -354,7 +404,9 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         }
         let sync = dwlockflags & TS_LF_SYNC != 0;
         let st = &self.st;
-        let Some(sink) = st.sink() else { return err(E_UNEXPECTED) };
+        let Some(sink) = st.sink() else {
+            return err(E_UNEXPECTED);
+        };
         if st.lock.get() == 0 && !host_active() {
             // Free and the host text bridge is idle: grant now (also for an async request).
             let hr = st.grant(&sink, want);
@@ -362,18 +414,33 @@ impl ITextStoreACP_Impl for TextStore_Impl {
             return Ok(hr);
         }
         if sync {
-            tsf_log_capped!("tsf_lock sync_denied held=0x{:X} host_busy={}", st.lock.get(), host_active());
+            tsf_log_capped!(
+                "tsf_lock sync_denied held=0x{:X} host_busy={}",
+                st.lock.get(),
+                host_active()
+            );
             return Ok(TS_E_SYNCHRONOUS);
         }
-        let merged = if st.pending.get() == TS_LF_READWRITE || want == TS_LF_READWRITE { TS_LF_READWRITE } else { TS_LF_READ };
+        let merged = if st.pending.get() == TS_LF_READWRITE || want == TS_LF_READWRITE {
+            TS_LF_READWRITE
+        } else {
+            TS_LF_READ
+        };
         st.pending.set(merged);
-        tsf_log_capped!("tsf_lock queued flags=0x{merged:X} held=0x{:X} host_busy={}", st.lock.get(), host_active());
+        tsf_log_capped!(
+            "tsf_lock queued flags=0x{merged:X} held=0x{:X} host_busy={}",
+            st.lock.get(),
+            host_active()
+        );
         st.post_grant();
         Ok(TS_S_ASYNC)
     }
 
     fn GetStatus(&self) -> windows::core::Result<TS_STATUS> {
-        Ok(TS_STATUS { dwDynamicFlags: 0, dwStaticFlags: TS_SS_NOHIDDENTEXT })
+        Ok(TS_STATUS {
+            dwDynamicFlags: 0,
+            dwStaticFlags: TS_SS_NOHIDDENTEXT,
+        })
     }
 
     fn QueryInsert(
@@ -416,19 +483,28 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         if ulindex != TS_DEFAULT_SELECTION && ulindex != 0 {
             return err(E_INVALIDARG);
         }
-        let Some((s, e, rev)) = view::tsf_host_selection() else { return err(TS_E_NOSELECTION) };
+        let Some((s, e, rev)) = view::tsf_host_selection() else {
+            return err(TS_E_NOSELECTION);
+        };
         unsafe {
             *pselection = TS_SELECTION_ACP {
                 acpStart: s as i32,
                 acpEnd: e as i32,
-                style: TS_SELECTIONSTYLE { ase: if rev { TS_AE_START } else { TS_AE_END }, fInterimChar: BOOL(0) },
+                style: TS_SELECTIONSTYLE {
+                    ase: if rev { TS_AE_START } else { TS_AE_END },
+                    fInterimChar: BOOL(0),
+                },
             };
             *pcfetched = 1;
         }
         Ok(())
     }
 
-    fn SetSelection(&self, ulcount: u32, pselection: *const TS_SELECTION_ACP) -> windows::core::Result<()> {
+    fn SetSelection(
+        &self,
+        ulcount: u32,
+        pselection: *const TS_SELECTION_ACP,
+    ) -> windows::core::Result<()> {
         self.st.need_lock(true)?;
         if ulcount == 0 {
             return Ok(());
@@ -486,7 +562,9 @@ impl ITextStoreACP_Impl for TextStore_Impl {
             return err(TS_E_INVALIDPOS);
         }
         let end = if acpend < 0 { u32::MAX } else { acpend as u32 };
-        let Some((text, _, _)) = view::tsf_host_text(acpstart as u32, end) else { return err(E_FAIL) };
+        let Some((text, _, _)) = view::tsf_host_text(acpstart as u32, end) else {
+            return err(E_FAIL);
+        };
         let n = text.len().min(cchplainreq as usize);
         unsafe {
             if !pchplain.is_null() && n > 0 {
@@ -497,7 +575,10 @@ impl ITextStoreACP_Impl for TextStore_Impl {
             }
             let mut runs = 0u32;
             if !prgruninfo.is_null() && cruninforeq > 0 && n > 0 {
-                *prgruninfo = TS_RUNINFO { uCount: n as u32, r#type: TS_RT_PLAIN };
+                *prgruninfo = TS_RUNINFO {
+                    uCount: n as u32,
+                    r#type: TS_RT_PLAIN,
+                };
                 runs = 1;
             }
             if !pcruninforet.is_null() {
@@ -510,7 +591,14 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         Ok(())
     }
 
-    fn SetText(&self, _dwflags: u32, acpstart: i32, acpend: i32, pchtext: &PCWSTR, cch: u32) -> windows::core::Result<TS_TEXTCHANGE> {
+    fn SetText(
+        &self,
+        _dwflags: u32,
+        acpstart: i32,
+        acpend: i32,
+        pchtext: &PCWSTR,
+        cch: u32,
+    ) -> windows::core::Result<TS_TEXTCHANGE> {
         self.st.need_lock(true)?;
         if acpstart < 0 || acpend < acpstart {
             return err(TS_E_INVALIDPOS);
@@ -527,7 +615,12 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         err(E_NOTIMPL)
     }
 
-    fn GetEmbedded(&self, _acppos: i32, _rguidservice: *const GUID, _riid: *const GUID) -> windows::core::Result<IUnknown> {
+    fn GetEmbedded(
+        &self,
+        _acppos: i32,
+        _rguidservice: *const GUID,
+        _riid: *const GUID,
+    ) -> windows::core::Result<IUnknown> {
         err(E_NOTIMPL)
     }
 
@@ -560,7 +653,9 @@ impl ITextStoreACP_Impl for TextStore_Impl {
     ) -> windows::core::Result<()> {
         let query = dwflags & TS_IAS_QUERYONLY != 0;
         self.st.need_lock(!query)?;
-        let Some((s, e, _)) = view::tsf_host_selection() else { return err(TS_E_NOSELECTION) };
+        let Some((s, e, _)) = view::tsf_host_selection() else {
+            return err(TS_E_NOSELECTION);
+        };
         if query {
             unsafe {
                 if !pacpstart.is_null() {
@@ -570,7 +665,11 @@ impl ITextStoreACP_Impl for TextStore_Impl {
                     *pacpend = e as i32;
                 }
                 if !pchange.is_null() {
-                    *pchange = TS_TEXTCHANGE { acpStart: s as i32, acpOldEnd: e as i32, acpNewEnd: e as i32 };
+                    *pchange = TS_TEXTCHANGE {
+                        acpStart: s as i32,
+                        acpOldEnd: e as i32,
+                        acpNewEnd: e as i32,
+                    };
                 }
             }
             return Ok(());
@@ -606,7 +705,12 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         err(E_NOTIMPL)
     }
 
-    fn RequestSupportedAttrs(&self, _dwflags: u32, _cfilterattrs: u32, _pafilterattrs: *const GUID) -> windows::core::Result<()> {
+    fn RequestSupportedAttrs(
+        &self,
+        _dwflags: u32,
+        _cfilterattrs: u32,
+        _pafilterattrs: *const GUID,
+    ) -> windows::core::Result<()> {
         Ok(())
     }
 
@@ -655,7 +759,12 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         Ok(())
     }
 
-    fn RetrieveRequestedAttrs(&self, _ulcount: u32, _paattrval: *mut TS_ATTRVAL, pcfetched: *mut u32) -> windows::core::Result<()> {
+    fn RetrieveRequestedAttrs(
+        &self,
+        _ulcount: u32,
+        _paattrval: *mut TS_ATTRVAL,
+        pcfetched: *mut u32,
+    ) -> windows::core::Result<()> {
         if !pcfetched.is_null() {
             unsafe { *pcfetched = 0 };
         }
@@ -674,7 +783,12 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         Ok(VIEW_COOKIE)
     }
 
-    fn GetACPFromPoint(&self, _vcview: u32, _ptscreen: *const windows::Win32::Foundation::POINT, _dwflags: u32) -> windows::core::Result<i32> {
+    fn GetACPFromPoint(
+        &self,
+        _vcview: u32,
+        _ptscreen: *const windows::Win32::Foundation::POINT,
+        _dwflags: u32,
+    ) -> windows::core::Result<i32> {
         err(E_NOTIMPL)
     }
 
@@ -693,19 +807,32 @@ impl ITextStoreACP_Impl for TextStore_Impl {
         if acpstart < 0 || acpend < acpstart {
             return err(TS_E_INVALIDPOS);
         }
-        let Some(r) = view::tsf_host_bounds(acpstart as u32, acpend as u32) else { return err(TS_E_NOLAYOUT) };
+        let Some(r) = view::tsf_host_bounds(acpstart as u32, acpend as u32) else {
+            return err(TS_E_NOLAYOUT);
+        };
         let mut o = [0i32, 0];
         unsafe { ClientToScreen(self.st.hwnd_ptr(), &mut o) };
         let left = o[0] + r.x.floor() as i32;
         let top = o[1] + r.y.floor() as i32;
         let right = (o[0] as f32 + r.x + r.w).ceil() as i32;
         let bottom = (o[1] as f32 + r.y + r.h).ceil() as i32;
-        let rc = RECT { left, top, right: right.max(left + 1), bottom: bottom.max(top + 1) };
+        let rc = RECT {
+            left,
+            top,
+            right: right.max(left + 1),
+            bottom: bottom.max(top + 1),
+        };
         unsafe {
             *prc = rc;
             *pfclipped = BOOL(0);
         }
-        tsf_log_capped!("tsf_get_text_ext acp={acpstart},{acpend} rect={},{},{},{}", rc.left, rc.top, rc.right, rc.bottom);
+        tsf_log_capped!(
+            "tsf_get_text_ext acp={acpstart},{acpend} rect={},{},{},{}",
+            rc.left,
+            rc.top,
+            rc.right,
+            rc.bottom
+        );
         Ok(())
     }
 
@@ -717,7 +844,12 @@ impl ITextStoreACP_Impl for TextStore_Impl {
             GetClientRect(hwnd, &mut rc);
             ClientToScreen(hwnd, &mut o);
         }
-        Ok(RECT { left: o[0] + rc[0], top: o[1] + rc[1], right: o[0] + rc[2], bottom: o[1] + rc[3] })
+        Ok(RECT {
+            left: o[0] + rc[0],
+            top: o[1] + rc[1],
+            right: o[0] + rc[2],
+            bottom: o[1] + rc[3],
+        })
     }
 
     fn GetWnd(&self, _vcview: u32) -> windows::core::Result<HWND> {
@@ -727,18 +859,28 @@ impl ITextStoreACP_Impl for TextStore_Impl {
 
 #[allow(non_snake_case)]
 impl ITfContextOwnerCompositionSink_Impl for TextStore_Impl {
-    fn OnStartComposition(&self, _pcomposition: Ref<'_, ITfCompositionView>) -> windows::core::Result<BOOL> {
+    fn OnStartComposition(
+        &self,
+        _pcomposition: Ref<'_, ITfCompositionView>,
+    ) -> windows::core::Result<BOOL> {
         self.st.composing.set(true);
         tsf_log!("tsf_composition event=start");
         view::tsf_caret_place();
         Ok(BOOL(1))
     }
 
-    fn OnUpdateComposition(&self, _pcomposition: Ref<'_, ITfCompositionView>, _prangenew: Ref<'_, ITfRange>) -> windows::core::Result<()> {
+    fn OnUpdateComposition(
+        &self,
+        _pcomposition: Ref<'_, ITfCompositionView>,
+        _prangenew: Ref<'_, ITfRange>,
+    ) -> windows::core::Result<()> {
         Ok(())
     }
 
-    fn OnEndComposition(&self, _pcomposition: Ref<'_, ITfCompositionView>) -> windows::core::Result<()> {
+    fn OnEndComposition(
+        &self,
+        _pcomposition: Ref<'_, ITfCompositionView>,
+    ) -> windows::core::Result<()> {
         self.st.composing.set(false);
         // The marked text becomes committed text.
         let ok = view::tsf_host_marked().is_none() || view::tsf_host_unmark();
@@ -771,7 +913,10 @@ impl UiSink {
             let el = unsafe { mgr.GetUIElement(id).ok()? };
             el.cast::<ITfCandidateListUIElement>().ok().map(|_| ())
         });
-        tsf_log_capped!("tsf_ui_element event={event} id={id} candidate_list={}", cand.is_some());
+        tsf_log_capped!(
+            "tsf_ui_element event={event} id={id} candidate_list={}",
+            cand.is_some()
+        );
         if cand.is_some() {
             self.st.cand_open.set(true);
         }
@@ -808,7 +953,13 @@ pub fn uiless_candidates() -> Option<(Vec<String>, usize, u32)> {
         return None;
     }
     UILESS_STATE.with(|s| {
-        s.borrow().as_ref().map(|c| (c.strings.clone(), c.selection.saturating_sub(c.first_on_page()), c.page))
+        s.borrow().as_ref().map(|c| {
+            (
+                c.strings.clone(),
+                c.selection.saturating_sub(c.first_on_page()),
+                c.page,
+            )
+        })
     })
 }
 
@@ -859,7 +1010,12 @@ pub fn cand_message_taken() {
 
 /// SWIFTRIGHT_IME_UILESS_PICK=<row> (diagnostic): 2 s after the first BeginUIElement, once per process, posts a pick of that row.
 fn arm_diagnostic_pick(hwnd: *mut c_void) {
-    let Some(row) = std::env::var("SWIFTRIGHT_IME_UILESS_PICK").ok().and_then(|v| v.trim().parse::<usize>().ok()) else { return };
+    let Some(row) = std::env::var("SWIFTRIGHT_IME_UILESS_PICK")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+    else {
+        return;
+    };
     if hwnd.is_null() || PICK_ARMED.swap(true, SeqCst) {
         return;
     }
@@ -896,7 +1052,10 @@ pub fn cand_pick(row: usize) {
         return;
     };
     if row >= st.rows() {
-        tsf_log!("tsf_cand pick row={row} skipped=row_out_of_page rows={}", st.rows());
+        tsf_log!(
+            "tsf_cand pick row={row} skipped=row_out_of_page rows={}",
+            st.rows()
+        );
         return;
     }
     let index = st.first_on_page() + row;
@@ -912,15 +1071,25 @@ pub fn cand_wheel(dir: isize) {
     if !uiless() {
         return;
     }
-    let Some((b, st)) = cand_behavior() else { return };
+    let Some((b, st)) = cand_behavior() else {
+        return;
+    };
     let step = st.rows().max(1);
     let last = (st.count as usize).saturating_sub(1);
-    let to = if dir > 0 { (st.selection + step).min(last) } else { st.selection.saturating_sub(step) };
+    let to = if dir > 0 {
+        (st.selection + step).min(last)
+    } else {
+        st.selection.saturating_sub(step)
+    };
     if to == st.selection {
         return;
     }
     let r = unsafe { b.SetSelection(to as u32) };
-    tsf_log!("tsf_cand wheel dir={dir} from={} to={to} hr=0x{:08X}", st.selection, hr_of(&r));
+    tsf_log!(
+        "tsf_cand wheel dir={dir} from={} to={to} hr=0x{:08X}",
+        st.selection,
+        hr_of(&r)
+    );
 }
 
 /// Called from the first UpdateUIElement of an element we answered pbShow=FALSE for: `ITfUIElement::IsShown()` TRUE means the
@@ -942,7 +1111,10 @@ fn recheck_shown(id: u32) {
             UILESS_IGNORED.with(|t| t.set(true));
         }
         Ok(_) => tsf_log!("tsf_uiless_hidden id={id}"),
-        Err(e) => tsf_log!("tsf_uiless_isshown_failed id={id} hr=0x{:08X}", e.code().0 as u32),
+        Err(e) => tsf_log!(
+            "tsf_uiless_isshown_failed id={id} hr=0x{:08X}",
+            e.code().0 as u32
+        ),
     }
 }
 
@@ -972,7 +1144,8 @@ fn log_active_tip_once() {
         tsf_log!("tsf_active_tip skipped: profile manager unavailable");
         return;
     };
-    type GetActiveProfileFn = unsafe extern "system" fn(*mut c_void, *const GUID, *mut TipProfile) -> HRESULT;
+    type GetActiveProfileFn =
+        unsafe extern "system" fn(*mut c_void, *const GUID, *mut TipProfile) -> HRESULT;
     // ITfInputProcessorProfileMgr vtable: IUnknown (0..=2), ActivateProfile 3, DeactivateProfile 4, GetProfile 5, EnumProfiles 6,
     // ReleaseInputProcessor 7, RegisterProfile 8, UnregisterProfile 9, GetActiveProfile 10.
     let mut prof: TipProfile = unsafe { std::mem::zeroed() };
@@ -990,7 +1163,10 @@ fn log_active_tip_once() {
             c.data4[7], prof.langid
         );
     } else {
-        tsf_log!("tsf_active_tip skipped: GetActiveProfile hr=0x{:08X}", hr.0 as u32);
+        tsf_log!(
+            "tsf_active_tip skipped: GetActiveProfile hr=0x{:08X}",
+            hr.0 as u32
+        );
     }
 }
 
@@ -1002,11 +1178,25 @@ fn uiless_read(cand: &ITfCandidateListUIElement, id: u32, what: &str) {
     // Page start indices: first call (NULL, 0) returns the page count, second fills the array. Raw vtable call so the
     // optional-pointer shape of the generated wrapper cannot matter.
     let mut pages = 0u32;
-    let hr1 = unsafe { (Interface::vtable(cand).GetPageIndex)(Interface::as_raw(cand), std::ptr::null_mut(), 0, &mut pages) };
+    let hr1 = unsafe {
+        (Interface::vtable(cand).GetPageIndex)(
+            Interface::as_raw(cand),
+            std::ptr::null_mut(),
+            0,
+            &mut pages,
+        )
+    };
     let mut starts: Vec<u32> = vec![0; pages as usize];
     let mut hr2 = HRESULT(0);
     if hr1.is_ok() && pages > 0 {
-        hr2 = unsafe { (Interface::vtable(cand).GetPageIndex)(Interface::as_raw(cand), starts.as_mut_ptr(), pages, &mut pages) };
+        hr2 = unsafe {
+            (Interface::vtable(cand).GetPageIndex)(
+                Interface::as_raw(cand),
+                starts.as_mut_ptr(),
+                pages,
+                &mut pages,
+            )
+        };
     }
     let (first, end) = if hr2.is_ok() && (page as usize) < starts.len() {
         let f = starts[page as usize];
@@ -1039,7 +1229,11 @@ fn uiless_read(cand: &ITfCandidateListUIElement, id: u32, what: &str) {
             strings: out,
             selection: sel as usize,
             page,
-            page_starts: if hr2.is_ok() { starts.clone() } else { Vec::new() },
+            page_starts: if hr2.is_ok() {
+                starts.clone()
+            } else {
+                Vec::new()
+            },
             count,
             show_numbers,
         })
@@ -1150,7 +1344,8 @@ fn init(hwnd: *mut c_void) -> Result<Tsf, (&'static str, u32)> {
     let mut activated: Option<ITfThreadMgr> = None;
     let st = Rc::new(State::new(hwnd as isize));
     let built = (|| -> windows::core::Result<(ITfThreadMgr, ITfDocumentMgr, ITfContext)> {
-        let tm: ITfThreadMgr = unsafe { CoCreateInstance(&CLSID_TF_ThreadMgr, None, CLSCTX_INPROC_SERVER)? };
+        let tm: ITfThreadMgr =
+            unsafe { CoCreateInstance(&CLSID_TF_ThreadMgr, None, CLSCTX_INPROC_SERVER)? };
         stage = "activate";
         let client = unsafe { tm.Activate()? };
         activated = Some(tm.clone());
@@ -1180,7 +1375,15 @@ fn init(hwnd: *mut c_void) -> Result<Tsf, (&'static str, u32)> {
                     Err(e) => tsf_log!("tsf_ui_sink_failed hr=0x{:08X}", e.code().0 as u32),
                 }
             }
-            Ok(Tsf { tm: Some(tm), dm: Some(dm), ctx: Some(ctx), st, hwnd, com_balance, ui_cookie })
+            Ok(Tsf {
+                tm: Some(tm),
+                dm: Some(dm),
+                ctx: Some(ctx),
+                st,
+                hwnd,
+                com_balance,
+                ui_cookie,
+            })
         }
         Err(e) => {
             if let Some(t) = activated.take() {
@@ -1199,7 +1402,9 @@ fn init(hwnd: *mut c_void) -> Result<Tsf, (&'static str, u32)> {
 impl Tsf {
     /// Makes the store the window's input owner: TSF focus on our document manager (IMM context kept).
     fn associate(&mut self) {
-        let (Some(tm), Some(dm)) = (&self.tm, &self.dm) else { return };
+        let (Some(tm), Some(dm)) = (&self.tm, &self.dm) else {
+            return;
+        };
         let r = unsafe { tm.AssociateFocus(HWND(self.hwnd), dm) };
         let hr = match &r {
             Ok(_) => 0u32,
@@ -1313,7 +1518,9 @@ pub fn sync(hwnd: *mut c_void, node: u64) {
         }
     }
     TSF.with(|cell| {
-        let Ok(mut guard) = cell.try_borrow_mut() else { return };
+        let Ok(mut guard) = cell.try_borrow_mut() else {
+            return;
+        };
         let Some(t) = guard.as_mut() else { return };
         let st = t.st.clone();
         t.st.flush_pending();
@@ -1343,8 +1550,13 @@ pub fn sync(hwnd: *mut c_void, node: u64) {
                     if let Some(sink) = st.sink() {
                         if mask & TS_AS_TEXT_CHANGE != 0 {
                             let len = st.known.get().len as i32;
-                            let ch = TS_TEXTCHANGE { acpStart: 0, acpOldEnd: len, acpNewEnd: len };
-                            let _ = unsafe { sink.OnTextChange(TEXT_STORE_TEXT_CHANGE_FLAGS(0), &ch) };
+                            let ch = TS_TEXTCHANGE {
+                                acpStart: 0,
+                                acpOldEnd: len,
+                                acpNewEnd: len,
+                            };
+                            let _ =
+                                unsafe { sink.OnTextChange(TEXT_STORE_TEXT_CHANGE_FLAGS(0), &ch) };
                         }
                         if mask & TS_AS_SEL_CHANGE != 0 {
                             let _ = unsafe { sink.OnSelectionChange() };
@@ -1397,13 +1609,22 @@ pub fn layout_changed() {
         tsf_log!("tsf_layout_selection_change hr=0x{:08X}", hr_of(&sc));
     }
     let r = unsafe { sink.OnLayoutChange(TS_LC_CHANGE, VIEW_COOKIE) };
-    tsf_log!("tsf_layout_change view={VIEW_COOKIE} hr=0x{:08X}", hr_of(&r));
+    tsf_log!(
+        "tsf_layout_change view={VIEW_COOKIE} hr=0x{:08X}",
+        hr_of(&r)
+    );
     // #33 experiment (SWIFTRIGHT_IME_FOLLOW_MODE=recreate): the Microsoft IME re-reads GetTextExt after TS_LC_CHANGE but keeps an
     // open candidate list in place (its UI element ends at once, so this keys on the composition); report the view destroyed and recreated so it rebuilds its UI at the new position.
-    if st.composing.get() && std::env::var("SWIFTRIGHT_IME_FOLLOW_MODE").map_or(false, |m| m == "recreate") {
+    if st.composing.get()
+        && std::env::var("SWIFTRIGHT_IME_FOLLOW_MODE").map_or(false, |m| m == "recreate")
+    {
         let d = unsafe { sink.OnLayoutChange(TS_LC_DESTROY, VIEW_COOKIE) };
         let c = unsafe { sink.OnLayoutChange(TS_LC_CREATE, VIEW_COOKIE) };
-        tsf_log!("tsf_layout_recreate destroy_hr=0x{:08X} create_hr=0x{:08X}", hr_of(&d), hr_of(&c));
+        tsf_log!(
+            "tsf_layout_recreate destroy_hr=0x{:08X} create_hr=0x{:08X}",
+            hr_of(&d),
+            hr_of(&c)
+        );
     }
 }
 
@@ -1428,8 +1649,22 @@ pub fn teardown(hwnd: *mut c_void) {
 
 /// Types Enter into the focused window (the IME commits the selected candidate); returns how many events were injected.
 fn send_enter() -> u32 {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_RETURN};
-    let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(VK_RETURN.0), wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } } };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
+        VK_RETURN,
+    };
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(VK_RETURN.0),
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
     let inputs = [key(Default::default()), key(KEYEVENTF_KEYUP)];
     unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) }
 }

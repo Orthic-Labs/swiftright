@@ -1,0 +1,35 @@
+{
+  "ci": {
+    "workflow": "ci.yml",
+    "ref": "master"
+  },
+  "checks": [
+    {
+      "id": "fmt-render",
+      "cmd": "cargo fmt --all -- --check",
+      "dir": "render/swiftright-render",
+      "reads": [
+        "render/swiftright-render"
+      ]
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "render",
+      "dir": "render/swiftright-render",
+      "reads": [
+        "render/swiftright-render"
+      ],
+      "b": [
+        {
+          "cmd": "cargo check --workspace --locked --release"
+        }
+      ],
+      "build": [
+        {
+          "cmd": "cargo build --workspace --locked --release"
+        }
+      ]
+    }
+  ]
+}

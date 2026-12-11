@@ -89,7 +89,10 @@ pub fn decode_entry(e: &PathEntry, cmds: &[u8], pts: &[f32]) -> Result<PathData,
         2 => Join::Bevel,
         _ => return Err(E_BAD_ARG),
     };
-    if !e.miter_limit.is_finite() || e.miter_limit < 0.0 || (e.miter_limit != 0.0 && e.miter_limit < 1.0) {
+    if !e.miter_limit.is_finite()
+        || e.miter_limit < 0.0
+        || (e.miter_limit != 0.0 && e.miter_limit < 1.0)
+    {
         return Err(E_BAD_ARG);
     }
     let mut next = 0usize;
@@ -150,13 +153,21 @@ pub fn decode_entry(e: &PathEntry, cmds: &[u8], pts: &[f32]) -> Result<PathData,
     if next != e.pt_count as usize {
         return Err(E_BAD_ARG);
     }
-    let bounds = if min[0] > max[0] { [0.0; 4] } else { [min[0], min[1], max[0] - min[0], max[1] - min[1]] };
+    let bounds = if min[0] > max[0] {
+        [0.0; 4]
+    } else {
+        [min[0], min[1], max[0] - min[0], max[1] - min[1]]
+    };
     Ok(PathData {
         segs,
         even_odd: e.flags & PATH_FLAG_EVEN_ODD != 0,
         cap,
         join,
-        miter: if e.miter_limit == 0.0 { 4.0 } else { e.miter_limit },
+        miter: if e.miter_limit == 0.0 {
+            4.0
+        } else {
+            e.miter_limit
+        },
         bounds,
     })
 }
@@ -171,11 +182,21 @@ fn seg_points(s: &Seg) -> Vec<[f32; 2]> {
 }
 
 /// Decodes the whole table. Limits are checked first (E_TOO_LARGE), then every entry (E_BAD_ARG).
-pub fn decode_table(entries: &[PathEntry], cmds: &[u8], pts: &[f32]) -> Result<Vec<Arc<PathData>>, Status> {
-    if entries.len() > MAX_PATHS as usize || cmds.len() > MAX_PATH_CMDS as usize || pts.len() / 2 > MAX_PATH_PTS as usize {
+pub fn decode_table(
+    entries: &[PathEntry],
+    cmds: &[u8],
+    pts: &[f32],
+) -> Result<Vec<Arc<PathData>>, Status> {
+    if entries.len() > MAX_PATHS as usize
+        || cmds.len() > MAX_PATH_CMDS as usize
+        || pts.len() / 2 > MAX_PATH_PTS as usize
+    {
         return Err(E_TOO_LARGE);
     }
-    entries.iter().map(|e| decode_entry(e, cmds, pts).map(Arc::new)).collect()
+    entries
+        .iter()
+        .map(|e| decode_entry(e, cmds, pts).map(Arc::new))
+        .collect()
 }
 
 impl PathData {
@@ -201,7 +222,9 @@ impl PathData {
                     last = p;
                 }
                 Seg::Quad(c, p) => {
-                    let dd = ((last[0] - 2.0 * c[0] + p[0]).powi(2) + (last[1] - 2.0 * c[1] + p[1]).powi(2)).sqrt();
+                    let dd = ((last[0] - 2.0 * c[0] + p[0]).powi(2)
+                        + (last[1] - 2.0 * c[1] + p[1]).powi(2))
+                    .sqrt();
                     let n = ((dd / (4.0 * tol)).sqrt().ceil() as usize).clamp(1, 128);
                     for i in 1..=n {
                         let t = i as f32 / n as f32;
@@ -214,8 +237,12 @@ impl PathData {
                     last = p;
                 }
                 Seg::Cubic(c1, c2, p) => {
-                    let d1 = ((last[0] - 2.0 * c1[0] + c2[0]).powi(2) + (last[1] - 2.0 * c1[1] + c2[1]).powi(2)).sqrt();
-                    let d2 = ((c1[0] - 2.0 * c2[0] + p[0]).powi(2) + (c1[1] - 2.0 * c2[1] + p[1]).powi(2)).sqrt();
+                    let d1 = ((last[0] - 2.0 * c1[0] + c2[0]).powi(2)
+                        + (last[1] - 2.0 * c1[1] + c2[1]).powi(2))
+                    .sqrt();
+                    let d2 = ((c1[0] - 2.0 * c2[0] + p[0]).powi(2)
+                        + (c1[1] - 2.0 * c2[1] + p[1]).powi(2))
+                    .sqrt();
                     let n = ((3.0 * d1.max(d2) / (4.0 * tol)).sqrt().ceil() as usize).clamp(1, 128);
                     for i in 1..=n {
                         let t = i as f32 / n as f32;
@@ -293,7 +320,11 @@ impl PathData {
                 if a[1] == b[1] {
                     continue;
                 }
-                let (lo, hi, dir) = if a[1] < b[1] { (a[1], b[1], 1) } else { (b[1], a[1], -1) };
+                let (lo, hi, dir) = if a[1] < b[1] {
+                    (a[1], b[1], 1)
+                } else {
+                    (b[1], a[1], -1)
+                };
                 if y >= lo && y < hi {
                     let t = (y - a[1]) / (b[1] - a[1]);
                     xs.push((a[0] + t * (b[0] - a[0]), dir));
@@ -305,9 +336,17 @@ impl PathData {
         let mut wind = 0i32;
         let mut start = 0.0f32;
         for (x, d) in xs {
-            let was_in = if self.even_odd { wind & 1 != 0 } else { wind != 0 };
+            let was_in = if self.even_odd {
+                wind & 1 != 0
+            } else {
+                wind != 0
+            };
             wind += d;
-            let is_in = if self.even_odd { wind & 1 != 0 } else { wind != 0 };
+            let is_in = if self.even_odd {
+                wind & 1 != 0
+            } else {
+                wind != 0
+            };
             if !was_in && is_in {
                 start = x;
             } else if was_in && !is_in {
@@ -329,12 +368,26 @@ mod tests {
     use super::*;
 
     fn entry(cmds: u32, pts: u32) -> PathEntry {
-        PathEntry { cmd_offset: 0, cmd_count: cmds, pt_offset: 0, pt_count: pts, flags: 0, miter_limit: 0.0, reserved: [0; 2] }
+        PathEntry {
+            cmd_offset: 0,
+            cmd_count: cmds,
+            pt_offset: 0,
+            pt_count: pts,
+            flags: 0,
+            miter_limit: 0.0,
+            reserved: [0; 2],
+        }
     }
 
     fn square() -> (Vec<u8>, Vec<f32>) {
         (
-            vec![PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_LINE, PATH_CMD_LINE, PATH_CMD_CLOSE],
+            vec![
+                PATH_CMD_MOVE,
+                PATH_CMD_LINE,
+                PATH_CMD_LINE,
+                PATH_CMD_LINE,
+                PATH_CMD_CLOSE,
+            ],
             vec![0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0],
         )
     }
@@ -384,12 +437,24 @@ mod tests {
         assert_eq!(decode_entry(&e, &c, &p), Err(E_BAD_ARG));
         // Must start with a move; empty is invalid; unknown command; draw after close.
         assert_eq!(decode_entry(&entry(0, 0), &[], &[]), Err(E_BAD_ARG));
-        assert_eq!(decode_entry(&entry(1, 1), &[PATH_CMD_LINE], &[0.0, 0.0]), Err(E_BAD_ARG));
+        assert_eq!(
+            decode_entry(&entry(1, 1), &[PATH_CMD_LINE], &[0.0, 0.0]),
+            Err(E_BAD_ARG)
+        );
         assert_eq!(decode_entry(&entry(1, 0), &[9], &[]), Err(E_BAD_ARG));
         let after_close = [PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_CLOSE, PATH_CMD_LINE];
-        assert_eq!(decode_entry(&entry(4, 3), &after_close, &[0.0; 6]), Err(E_BAD_ARG));
+        assert_eq!(
+            decode_entry(&entry(4, 3), &after_close, &[0.0; 6]),
+            Err(E_BAD_ARG)
+        );
         // A move may follow a close.
-        let again = [PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_CLOSE, PATH_CMD_MOVE, PATH_CMD_LINE];
+        let again = [
+            PATH_CMD_MOVE,
+            PATH_CMD_LINE,
+            PATH_CMD_CLOSE,
+            PATH_CMD_MOVE,
+            PATH_CMD_LINE,
+        ];
         assert!(decode_entry(&entry(5, 4), &again, &[0.0; 8]).is_ok());
         // Non-finite and huge coordinates.
         let (c, mut p) = square();
@@ -424,10 +489,28 @@ mod tests {
 
     #[test]
     fn two_entries_share_arrays_by_offset() {
-        let c = [PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_LINE, PATH_CMD_MOVE, PATH_CMD_LINE];
+        let c = [
+            PATH_CMD_MOVE,
+            PATH_CMD_LINE,
+            PATH_CMD_LINE,
+            PATH_CMD_MOVE,
+            PATH_CMD_LINE,
+        ];
         let p = [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 5.0, 5.0, 6.0, 6.0];
-        let a = PathEntry { cmd_offset: 0, cmd_count: 3, pt_offset: 0, pt_count: 3, ..Default::default() };
-        let b = PathEntry { cmd_offset: 3, cmd_count: 2, pt_offset: 3, pt_count: 2, ..Default::default() };
+        let a = PathEntry {
+            cmd_offset: 0,
+            cmd_count: 3,
+            pt_offset: 0,
+            pt_count: 3,
+            ..Default::default()
+        };
+        let b = PathEntry {
+            cmd_offset: 3,
+            cmd_count: 2,
+            pt_offset: 3,
+            pt_count: 2,
+            ..Default::default()
+        };
         let t = decode_table(&[a, b], &c, &p).unwrap();
         assert_eq!(t[1].bounds, [5.0, 5.0, 1.0, 1.0]);
     }
@@ -436,7 +519,14 @@ mod tests {
         let mut segs = vec![Seg::Move(points[0])];
         segs.extend(points[1..].iter().map(|p| Seg::Line(*p)));
         segs.push(Seg::Close);
-        PathData { segs, even_odd, cap: Cap::Butt, join: Join::Miter, miter: 4.0, bounds: [0.0; 4] }
+        PathData {
+            segs,
+            even_odd,
+            cap: Cap::Butt,
+            join: Join::Miter,
+            miter: 4.0,
+            bounds: [0.0; 4],
+        }
     }
 
     #[test]
@@ -448,7 +538,11 @@ mod tests {
         // A circle quadrant as a cubic stays within tolerance of the true radius.
         let k = 0.5522847498_f32 * 10.0;
         let q = PathData {
-            segs: vec![Seg::Move([10.0, 0.0]), Seg::Cubic([10.0, k], [k, 10.0], [0.0, 10.0]), Seg::Close],
+            segs: vec![
+                Seg::Move([10.0, 0.0]),
+                Seg::Cubic([10.0, k], [k, 10.0], [0.0, 10.0]),
+                Seg::Close,
+            ],
             even_odd: false,
             cap: Cap::Butt,
             join: Join::Miter,
@@ -488,7 +582,10 @@ mod tests {
             assert_eq!(rect[1], i as f32);
             assert_eq!(rect[3], 1.0);
             assert_eq!(rect[0], 0.0);
-            assert!((rect[2] - (i as f32 + 0.5)).abs() < 1e-5, "row {i}: {rect:?}");
+            assert!(
+                (rect[2] - (i as f32 + 0.5)).abs() < 1e-5,
+                "row {i}: {rect:?}"
+            );
         }
     }
 
@@ -504,7 +601,14 @@ mod tests {
             }
             segs.push(Seg::Close);
         }
-        let mut d = PathData { segs, even_odd: false, cap: Cap::Butt, join: Join::Miter, miter: 4.0, bounds: [0.0; 4] };
+        let mut d = PathData {
+            segs,
+            even_odd: false,
+            cap: Cap::Butt,
+            join: Join::Miter,
+            miter: 4.0,
+            bounds: [0.0; 4],
+        };
         let nz = d.cover_rects([0.0, 0.0, 10.0, 10.0], 1.0);
         assert_eq!(nz, vec![[0.0, 0.0, 10.0, 10.0]]);
         d.even_odd = true;
@@ -529,7 +633,14 @@ mod tests {
             Seg::Cubic([cx + k, cy - r], [cx + r, cy - k], [cx + r, cy]),
             Seg::Close,
         ];
-        let d = PathData { segs, even_odd: false, cap: Cap::Butt, join: Join::Miter, miter: 4.0, bounds: [0.0; 4] };
+        let d = PathData {
+            segs,
+            even_odd: false,
+            cap: Cap::Butt,
+            join: Join::Miter,
+            miter: 4.0,
+            bounds: [0.0; 4],
+        };
         let rects = d.cover_rects([0.0, 0.0, 40.0, 40.0], 1.0);
         let area: f32 = rects.iter().map(|q| q[2] * q[3]).sum();
         let want = std::f32::consts::PI * r * r;

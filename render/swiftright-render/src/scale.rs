@@ -105,8 +105,14 @@ mod tests {
     fn parse_zero_is_none_and_garbage_is_refused() {
         assert_eq!(parse_render_scale(0.0), Ok(None));
         assert_eq!(parse_render_scale(2.5), Ok(Some(2.5)));
-        assert_eq!(parse_render_scale(MIN_RENDER_SCALE), Ok(Some(MIN_RENDER_SCALE)));
-        assert_eq!(parse_render_scale(MAX_RENDER_SCALE), Ok(Some(MAX_RENDER_SCALE)));
+        assert_eq!(
+            parse_render_scale(MIN_RENDER_SCALE),
+            Ok(Some(MIN_RENDER_SCALE))
+        );
+        assert_eq!(
+            parse_render_scale(MAX_RENDER_SCALE),
+            Ok(Some(MAX_RENDER_SCALE))
+        );
         for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.1, 16.5] {
             assert_eq!(parse_render_scale(bad), Err(()), "{bad} must be refused");
         }
@@ -117,7 +123,11 @@ mod tests {
         assert_eq!(effective_scale(None, 240, 1.0), 240.0f32 / 96.0);
         assert_eq!(effective_scale(None, 96, 2.5), 1.0);
         assert_eq!(effective_scale(None, 120, 9.0), 1.25);
-        assert_eq!(effective_scale(None, 0, 1.75), 1.75, "an unknown dpi keeps the previous value");
+        assert_eq!(
+            effective_scale(None, 0, 1.75),
+            1.75,
+            "an unknown dpi keeps the previous value"
+        );
         assert_eq!(gpui_ratio(None, 2.5, 1.25), 1.0);
         assert_eq!(requested_logical_size(320, None, 1.25), 320.0);
     }
@@ -155,7 +165,10 @@ mod tests {
         for g in [1.0f32, 1.25, 2.0, 2.5] {
             for phys in [0.0f32, 1.0, 17.0, 400.0, 799.0] {
                 let back = to_physical(to_logical(phys, g), g);
-                assert!((back - phys).abs() < 1e-3, "G = {g} phys = {phys} back = {back}");
+                assert!(
+                    (back - phys).abs() < 1e-3,
+                    "G = {g} phys = {phys} back = {back}"
+                );
             }
         }
         // A pointer at GPUI logical (160, 120) on a 1.25 display is physical (200, 150), the same physical pixel the host's

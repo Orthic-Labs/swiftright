@@ -34,10 +34,16 @@ fn init() -> Option<Dw> {
     unsafe {
         let factory: IDWriteFactory5 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
         let mut sys: Option<IDWriteFontCollection1> = None;
-        factory.GetSystemFontCollection(false, &mut sys, true).ok()?;
+        factory
+            .GetSystemFontCollection(false, &mut sys, true)
+            .ok()?;
         let collection = sys?;
         let set = collection.GetFontSet().ok()?;
-        Some(Dw { set, collection, families: HashMap::new() })
+        Some(Dw {
+            set,
+            collection,
+            families: HashMap::new(),
+        })
     }
 }
 
@@ -76,12 +82,19 @@ unsafe fn load_family(set: &IDWriteFontSet, family: &str) -> Vec<SysFace> {
         return out;
     };
     for i in 0..fonts.GetFontCount() {
-        let Ok(r) = fonts.GetFontFaceReference(i) else { continue };
+        let Ok(r) = fonts.GetFontFaceReference(i) else {
+            continue;
+        };
         if r.GetSimulations().0 != 0 {
             continue;
         }
-        let Ok(face) = r.CreateFontFace() else { continue };
-        let entry = FaceEntry { weight: face.GetWeight().0.max(0) as u32, italic: face.GetStyle().0 != 0 };
+        let Ok(face) = r.CreateFontFace() else {
+            continue;
+        };
+        let entry = FaceEntry {
+            weight: face.GetWeight().0.max(0) as u32,
+            italic: face.GetStyle().0 != 0,
+        };
         if out.iter().any(|f| f.entry == entry) {
             continue;
         }
@@ -102,7 +115,11 @@ unsafe fn first_string(s: &IDWriteLocalizedStrings) -> String {
 unsafe fn info_string(face: &IDWriteFontFace3, id: DWRITE_INFORMATIONAL_STRING_ID) -> String {
     let mut info: Option<IDWriteLocalizedStrings> = None;
     let mut exists = BOOL(0);
-    if face.GetInformationalStrings(id, &mut info, &mut exists).is_err() || !exists.as_bool() {
+    if face
+        .GetInformationalStrings(id, &mut info, &mut exists)
+        .is_err()
+        || !exists.as_bool()
+    {
         return String::new();
     }
     info.map(|s| first_string(&s)).unwrap_or_default()
@@ -114,7 +131,14 @@ unsafe fn read_table(face: &IDWriteFontFace3, tag: &[u8; 4]) -> Option<Vec<u8>> 
     let mut size = 0u32;
     let mut ctx: *mut core::ffi::c_void = std::ptr::null_mut();
     let mut exists = BOOL(0);
-    f.TryGetFontTable(u32::from_le_bytes(*tag), &mut data, &mut size, &mut ctx, &mut exists).ok()?;
+    f.TryGetFontTable(
+        u32::from_le_bytes(*tag),
+        &mut data,
+        &mut size,
+        &mut ctx,
+        &mut exists,
+    )
+    .ok()?;
     let out = if exists.as_bool() && !data.is_null() {
         Some(std::slice::from_raw_parts(data as *const u8, size as usize).to_vec())
     } else {
@@ -180,7 +204,10 @@ unsafe fn face_source(face: &IDWriteFontFace3) -> Option<FaceSource> {
             let mut vals = vec![DWRITE_FONT_AXIS_VALUE::default(); n];
             if f5.GetFontAxisValues(&mut vals).is_ok() {
                 // DirectWrite packs the tag little-endian: its bytes are the tag characters in order.
-                axes = vals.iter().map(|v| (v.axisTag.0.to_le_bytes(), v.value)).collect();
+                axes = vals
+                    .iter()
+                    .map(|v| (v.axisTag.0.to_le_bytes(), v.value))
+                    .collect();
             }
         }
     }
@@ -188,11 +215,15 @@ unsafe fn face_source(face: &IDWriteFontFace3) -> Option<FaceSource> {
 }
 
 unsafe fn axes_of(face: &IDWriteFontFace3) -> (bool, Vec<AxisRange>) {
-    let Ok(f5) = face.cast::<IDWriteFontFace5>() else { return (false, Vec::new()) };
+    let Ok(f5) = face.cast::<IDWriteFontFace5>() else {
+        return (false, Vec::new());
+    };
     if !f5.HasVariations().as_bool() {
         return (false, Vec::new());
     }
-    let Ok(res) = f5.GetFontResource() else { return (true, Vec::new()) };
+    let Ok(res) = f5.GetFontResource() else {
+        return (true, Vec::new());
+    };
     let n = res.GetFontAxisCount() as usize;
     let mut ranges = vec![DWRITE_FONT_AXIS_RANGE::default(); n];
     let mut defs = vec![DWRITE_FONT_AXIS_VALUE::default(); n];
@@ -300,9 +331,14 @@ pub fn identify(candidates: &[String], ch: u32, gid: u32) -> Option<FaceDesc> {
     with_dw(|d| {
         for fam in candidates {
             let list = d.family(fam);
-            let order = list.iter().filter(|f| f.entry.weight == 400 && !f.entry.italic).chain(list.iter().take(1));
+            let order = list
+                .iter()
+                .filter(|f| f.entry.weight == 400 && !f.entry.italic)
+                .chain(list.iter().take(1));
             for f in order {
-                let Ok(base) = f.face.cast::<IDWriteFontFace>() else { continue };
+                let Ok(base) = f.face.cast::<IDWriteFontFace>() else {
+                    continue;
+                };
                 let mut g = 0u16;
                 if unsafe { base.GetGlyphIndices(&ch, 1, &mut g) }.is_ok() && g as u32 == gid {
                     return Some(unsafe { describe_face(fam, f) });
@@ -324,7 +360,10 @@ pub fn source_of(family: &str, weight: u32, italic: bool) -> Option<FaceSource> 
             return None;
         }
         let p = faces::pick_face(&entries, weight, italic, true, true);
-        let hit = list.iter().find(|f| f.entry.weight == p.weight && f.entry.italic == p.italic).or_else(|| list.first())?;
+        let hit = list
+            .iter()
+            .find(|f| f.entry.weight == p.weight && f.entry.italic == p.italic)
+            .or_else(|| list.first())?;
         unsafe { face_source(&hit.face) }
     })
     .flatten()
@@ -338,9 +377,14 @@ pub fn identify_source(candidates: &[String], ch: u32, gid: u32) -> Option<FaceS
     with_dw(|d| {
         for fam in candidates {
             let list = d.family(fam);
-            let order = list.iter().filter(|f| f.entry.weight == 400 && !f.entry.italic).chain(list.iter().take(1));
+            let order = list
+                .iter()
+                .filter(|f| f.entry.weight == 400 && !f.entry.italic)
+                .chain(list.iter().take(1));
             for f in order {
-                let Ok(base) = f.face.cast::<IDWriteFontFace>() else { continue };
+                let Ok(base) = f.face.cast::<IDWriteFontFace>() else {
+                    continue;
+                };
                 let mut g = 0u16;
                 if unsafe { base.GetGlyphIndices(&ch, 1, &mut g) }.is_ok() && g as u32 == gid {
                     return unsafe { face_source(&f.face) };
@@ -382,9 +426,15 @@ pub fn system_summary() -> Option<(u32, Vec<SystemEntry>)> {
                 .iter()
                 .find(|f| f.entry.weight == 400 && !f.entry.italic)
                 .or_else(|| list.first())
-                .map(|f| unsafe { info_string(&f.face, DWRITE_INFORMATIONAL_STRING_VERSION_STRINGS) })
+                .map(|f| unsafe {
+                    info_string(&f.face, DWRITE_INFORMATIONAL_STRING_VERSION_STRINGS)
+                })
                 .unwrap_or_default();
-            out.push(SystemEntry { name, version, faces });
+            out.push(SystemEntry {
+                name,
+                version,
+                faces,
+            });
         }
         (count, out)
     })
@@ -397,8 +447,20 @@ mod tests {
     #[test]
     fn segoe_ui_has_real_regular_and_bold_and_no_simulated_entries() {
         let faces = system_faces("Segoe UI").expect("DirectWrite available");
-        assert!(faces.contains(&FaceEntry { weight: 400, italic: false }), "{faces:?}");
-        assert!(faces.contains(&FaceEntry { weight: 700, italic: false }), "{faces:?}");
+        assert!(
+            faces.contains(&FaceEntry {
+                weight: 400,
+                italic: false
+            }),
+            "{faces:?}"
+        );
+        assert!(
+            faces.contains(&FaceEntry {
+                weight: 700,
+                italic: false
+            }),
+            "{faces:?}"
+        );
         // Every entry is unique: the enumeration does not list simulated duplicates.
         for (i, a) in faces.iter().enumerate() {
             assert!(!faces[i + 1..].contains(a), "duplicate {a:?}");

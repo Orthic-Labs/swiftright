@@ -15,43 +15,49 @@ use std::ffi::c_void;
 use std::sync::Once;
 
 use windows::core::{w, Interface, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{
-    ERROR_SUCCESS, E_FAIL, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
-};
+use windows::Win32::Foundation::{ERROR_SUCCESS, E_FAIL, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_ALPHA_MODE_UNKNOWN, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_ALPHA_MODE_UNKNOWN, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1CreateFactory, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1RenderTarget, ID2D1StrokeStyle,
-    D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-    D2D1_FEATURE_LEVEL_DEFAULT, D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PRESENT_OPTIONS_NONE,
-    D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+    D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
+    D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES,
+    D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_TYPE_SOFTWARE,
     D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
 };
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
 use windows::Win32::Graphics::DirectWrite::{
-    DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_MEASURING_MODE_NATURAL,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
+};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_UNKNOWN};
 use windows::Win32::Graphics::Gdi::{
     GetSysColor, ValidateRect, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
 };
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory, WICBitmapCacheOnLoad,
-    WICBitmapLockRead, WICRect,
+    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory,
+    WICBitmapCacheOnLoad, WICBitmapLockRead, WICRect,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::HiDpi::SystemParametersInfoForDpi;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, LoadCursorW, GW_OWNER, HCURSOR, RegisterClassExW, SetWindowPos, ShowWindow,
-    SystemParametersInfoW, IDC_ARROW, MA_NOACTIVATE, NONCLIENTMETRICSW, SPI_GETHIGHCONTRAST,
-    SPI_GETNONCLIENTMETRICS, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, LoadCursorW, RegisterClassExW,
+    SetWindowPos, ShowWindow, SystemParametersInfoW, GW_OWNER, HCURSOR, IDC_ARROW, MA_NOACTIVATE,
+    NONCLIENTMETRICSW, SPI_GETHIGHCONTRAST, SPI_GETNONCLIENTMETRICS, SWP_NOACTIVATE,
+    SWP_SHOWWINDOW, SW_HIDE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WM_ERASEBKGND, WM_MOUSEACTIVATE,
+    WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -150,7 +156,10 @@ fn message_font() -> (Vec<u16>, f32) {
     let mut family: Vec<u16> = "Segoe UI".encode_utf16().chain(Some(0)).collect();
     let mut px_h = 12.0f32;
     unsafe {
-        let mut ncm = NONCLIENTMETRICSW { cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32, ..Default::default() };
+        let mut ncm = NONCLIENTMETRICSW {
+            cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
         // 96 dpi: the result must not depend on the process / system DPI, `scale` is applied by us.
         if SystemParametersInfoForDpi(
             SPI_GETNONCLIENTMETRICS.0,
@@ -180,7 +189,12 @@ fn init_gfx() -> Option<Gfx> {
         let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()?;
         let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
         let (family, font_px) = message_font();
-        Some(Gfx { d2d, dw, family, font_px })
+        Some(Gfx {
+            d2d,
+            dw,
+            family,
+            font_px,
+        })
     }
 }
 
@@ -202,9 +216,8 @@ fn wide(s: &str) -> Vec<u16> {
 /// system font fallback (CJK, emoji) on its own for the system collection.
 fn make_format(g: &Gfx, scale: f32) -> Option<IDWriteTextFormat> {
     unsafe {
-        let f = g
-            .dw
-            .CreateTextFormat(
+        let f =
+            g.dw.CreateTextFormat(
                 PCWSTR(g.family.as_ptr()),
                 None::<&IDWriteFontCollection>,
                 DWRITE_FONT_WEIGHT_NORMAL,
@@ -215,7 +228,8 @@ fn make_format(g: &Gfx, scale: f32) -> Option<IDWriteTextFormat> {
             )
             .ok()?;
         f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP).ok()?;
-        f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER).ok()?;
+        f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)
+            .ok()?;
         Some(f)
     }
 }
@@ -233,7 +247,9 @@ pub fn measure(model: &PopupModel, scale: f32) -> (i32, i32) {
                 continue;
             }
             unsafe {
-                let layout = g.dw.CreateTextLayout(&w16, &fmt, 10_000.0, row_height(scale) as f32).ok()?;
+                let layout =
+                    g.dw.CreateTextLayout(&w16, &fmt, 10_000.0, row_height(scale) as f32)
+                        .ok()?;
                 let mut m = DWRITE_TEXT_METRICS::default();
                 layout.GetMetrics(&mut m).ok()?;
                 max = max.max(m.widthIncludingTrailingWhitespace);
@@ -244,7 +260,13 @@ pub fn measure(model: &PopupModel, scale: f32) -> (i32, i32) {
     .flatten()
     // No DirectWrite: a rough per-character estimate keeps the popup usable.
     .unwrap_or_else(|| {
-        model.rows.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32 * px(9.0, scale)
+        model
+            .rows
+            .iter()
+            .map(|r| r.chars().count())
+            .max()
+            .unwrap_or(0) as i32
+            * px(9.0, scale)
     });
     let w = text_left(model, scale) + text_w + padding_x(scale);
     (clamp_width(w, scale), h)
@@ -254,7 +276,11 @@ pub fn measure(model: &PopupModel, scale: f32) -> (i32, i32) {
 // Theme
 
 fn colorref(c: u32) -> (u8, u8, u8) {
-    ((c & 0xff) as u8, ((c >> 8) & 0xff) as u8, ((c >> 16) & 0xff) as u8)
+    (
+        (c & 0xff) as u8,
+        ((c >> 8) & 0xff) as u8,
+        ((c >> 16) & 0xff) as u8,
+    )
 }
 
 fn sys(index: windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX) -> (u8, u8, u8) {
@@ -287,10 +313,16 @@ pub fn system_theme() -> Theme {
     .map(|v| v == 0)
     .unwrap_or(false);
     // AccentColorMenu is 0xAABBGGRR.
-    let accent = reg_dword(w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent"), w!("AccentColorMenu"))
-        .map(colorref)
-        .unwrap_or_else(|| sys(COLOR_HIGHLIGHT));
-    let mut hc = HIGHCONTRASTW { cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    let accent = reg_dword(
+        w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent"),
+        w!("AccentColorMenu"),
+    )
+    .map(colorref)
+    .unwrap_or_else(|| sys(COLOR_HIGHLIGHT));
+    let mut hc = HIGHCONTRASTW {
+        cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
     hc.lpszDefaultScheme = PWSTR::null();
     let ok = unsafe {
         SystemParametersInfoW(
@@ -302,7 +334,11 @@ pub fn system_theme() -> Theme {
     }
     .is_ok();
     let high_contrast = ok && (hc.dwFlags.0 & HCF_HIGHCONTRASTON.0) != 0;
-    Theme { dark, high_contrast, accent }
+    Theme {
+        dark,
+        high_contrast,
+        accent,
+    }
 }
 
 struct Palette {
@@ -315,7 +351,12 @@ struct Palette {
 }
 
 fn col(c: (u8, u8, u8)) -> D2D1_COLOR_F {
-    D2D1_COLOR_F { r: c.0 as f32 / 255.0, g: c.1 as f32 / 255.0, b: c.2 as f32 / 255.0, a: 1.0 }
+    D2D1_COLOR_F {
+        r: c.0 as f32 / 255.0,
+        g: c.1 as f32 / 255.0,
+        b: c.2 as f32 / 255.0,
+        a: 1.0,
+    }
 }
 
 fn palette(theme: &Theme) -> Palette {
@@ -359,11 +400,24 @@ fn fail() -> windows::core::Error {
 }
 
 fn rect(l: f32, t: f32, r: f32, b: f32) -> D2D_RECT_F {
-    D2D_RECT_F { left: l, top: t, right: r, bottom: b }
+    D2D_RECT_F {
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+    }
 }
 
 /// Paints the whole popup (`w` x `h` pixels) into `rt`, which must be a 96 dpi target.
-fn paint(rt: &ID2D1RenderTarget, g: &Gfx, model: &PopupModel, scale: f32, theme: &Theme, w: i32, h: i32) -> windows::core::Result<()> {
+fn paint(
+    rt: &ID2D1RenderTarget,
+    g: &Gfx,
+    model: &PopupModel,
+    scale: f32,
+    theme: &Theme,
+    w: i32,
+    h: i32,
+) -> windows::core::Result<()> {
     let pal = palette(theme);
     let fmt = make_format(g, scale).ok_or_else(fail)?;
     let (rh, py, tl) = (row_height(scale), padding_y(scale), text_left(model, scale));
@@ -387,7 +441,12 @@ fn paint(rt: &ID2D1RenderTarget, g: &Gfx, model: &PopupModel, scale: f32, theme:
                 };
                 // hover = the selection fill at 25 % over the background
                 let mix = |a: f32, b: f32| a + (b - a) * 0.25;
-                brush.SetColor(&D2D1_COLOR_F { r: mix(pal.bg.r, pal.sel_bg.r), g: mix(pal.bg.g, pal.sel_bg.g), b: mix(pal.bg.b, pal.sel_bg.b), a: 1.0 });
+                brush.SetColor(&D2D1_COLOR_F {
+                    r: mix(pal.bg.r, pal.sel_bg.r),
+                    g: mix(pal.bg.g, pal.sel_bg.g),
+                    b: mix(pal.bg.b, pal.sel_bg.b),
+                    a: 1.0,
+                });
                 rt.FillRoundedRectangle(&rr, &brush);
             }
             if selected {
@@ -408,7 +467,14 @@ fn paint(rt: &ID2D1RenderTarget, g: &Gfx, model: &PopupModel, scale: f32, theme:
                     let s = wide(&label.to_string());
                     brush.SetColor(&if selected { pal.sel_text } else { pal.number });
                     let r = rect(px_pad as f32, top, tl as f32, bottom);
-                    rt.DrawText(&s, &fmt, &r, &brush, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+                    rt.DrawText(
+                        &s,
+                        &fmt,
+                        &r,
+                        &brush,
+                        D2D1_DRAW_TEXT_OPTIONS_CLIP,
+                        DWRITE_MEASURING_MODE_NATURAL,
+                    );
                 }
             }
             let s = wide(row);
@@ -427,14 +493,23 @@ fn paint(rt: &ID2D1RenderTarget, g: &Gfx, model: &PopupModel, scale: f32, theme:
         }
         // 1 px border, drawn last so selection fills never cover it.
         brush.SetColor(&pal.border);
-        rt.DrawRectangle(&rect(0.5, 0.5, wf - 0.5, hf - 0.5), &brush, 1.0, None::<&ID2D1StrokeStyle>);
+        rt.DrawRectangle(
+            &rect(0.5, 0.5, wf - 0.5, hf - 0.5),
+            &brush,
+            1.0,
+            None::<&ID2D1StrokeStyle>,
+        );
         rt.EndDraw(None, None)
     }
 }
 
 /// Renders the popup offscreen (no window) and returns (width, height, straight RGBA bytes, row-major, tightly packed).
 /// Used by the tests; needs COM initialised on the calling thread for WIC (done here, result ignored).
-pub fn render_to_rgba(model: &PopupModel, scale: f32, theme: &Theme) -> Option<(u32, u32, Vec<u8>)> {
+pub fn render_to_rgba(
+    model: &PopupModel,
+    scale: f32,
+    theme: &Theme,
+) -> Option<(u32, u32, Vec<u8>)> {
     let (w, h) = measure(model, scale);
     if w <= 0 || h <= 0 {
         return None;
@@ -442,16 +517,28 @@ pub fn render_to_rgba(model: &PopupModel, scale: f32, theme: &Theme) -> Option<(
     unsafe {
         // S_FALSE (already initialised) and RPC_E_CHANGED_MODE (other apartment) are both fine for WIC.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let wic: IWICImagingFactory =
-            CoCreateInstance::<Option<&windows::core::IUnknown>, IWICImagingFactory>(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)
-                .ok()?;
+        let wic: IWICImagingFactory = CoCreateInstance::<
+            Option<&windows::core::IUnknown>,
+            IWICImagingFactory,
+        >(
+            &CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER
+        )
+        .ok()?;
         let bitmap = wic
-            .CreateBitmap(w as u32, h as u32, &GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad)
+            .CreateBitmap(
+                w as u32,
+                h as u32,
+                &GUID_WICPixelFormat32bppPBGRA,
+                WICBitmapCacheOnLoad,
+            )
             .ok()?;
         with_gfx(|g| {
             let props = D2D1_RENDER_TARGET_PROPERTIES {
                 r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
                 dpiX: 96.0,
                 dpiY: 96.0,
                 usage: D2D1_RENDER_TARGET_USAGE_NONE,
@@ -462,7 +549,12 @@ pub fn render_to_rgba(model: &PopupModel, scale: f32, theme: &Theme) -> Option<(
             rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
             paint(&rt, g, model, scale, theme, w, h).ok()?;
             drop(rt);
-            let rc = WICRect { X: 0, Y: 0, Width: w, Height: h };
+            let rc = WICRect {
+                X: 0,
+                Y: 0,
+                Width: w,
+                Height: h,
+            };
             let lock = bitmap.Lock(&rc, WICBitmapLockRead.0 as u32).ok()?;
             let stride = lock.GetStride().ok()? as usize;
             let mut len = 0u32;
@@ -477,7 +569,13 @@ pub fn render_to_rgba(model: &PopupModel, scale: f32, theme: &Theme) -> Option<(
                 for x in 0..w as usize {
                     let p = &src[y * stride + x * 4..y * stride + x * 4 + 4];
                     let (b, gch, r, a) = (p[0], p[1], p[2], p[3]);
-                    let un = |c: u8| if a == 0 || a == 255 { c } else { ((c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8 };
+                    let un = |c: u8| {
+                        if a == 0 || a == 255 {
+                            c
+                        } else {
+                            ((c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8
+                        }
+                    };
                     out.extend_from_slice(&[un(r), un(gch), un(b), a]);
                 }
             }
@@ -518,7 +616,10 @@ const WM_MOUSEWHEEL_: u32 = 0x020A;
 const WM_MOUSELEAVE_: u32 = 0x02A3;
 
 fn client_point(lparam: LPARAM) -> (i32, i32) {
-    (((lparam.0 & 0xFFFF) as u16 as i16) as i32, (((lparam.0 >> 16) & 0xFFFF) as u16 as i16) as i32)
+    (
+        ((lparam.0 & 0xFFFF) as u16 as i16) as i32,
+        (((lparam.0 >> 16) & 0xFFFF) as u16 as i16) as i32,
+    )
 }
 
 fn geom_row(lparam: LPARAM) -> Option<usize> {
@@ -531,7 +632,12 @@ fn owner_ptr(hwnd: HWND) -> *mut c_void {
     unsafe { GetWindow(hwnd, GW_OWNER).map_or(std::ptr::null_mut(), |h| h.0) }
 }
 
-unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn popup_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     match msg {
         // Never take activation (or focus) from the render window when clicked.
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
@@ -539,7 +645,12 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         // Mouse (issue #45 R4/R5): hover only highlights (the owner repaints through WM_SWR_CAND); a left click over a row, and the
         // wheel, are posted to the owner window, which talks to TSF. Nothing here activates or focuses the popup.
         WM_MOUSEMOVE_ => {
-            let mut ev = TrackMouseEventArgs { cb_size: std::mem::size_of::<TrackMouseEventArgs>() as u32, flags: 0x2, hwnd_track: hwnd.0, hover_time: 0 };
+            let mut ev = TrackMouseEventArgs {
+                cb_size: std::mem::size_of::<TrackMouseEventArgs>() as u32,
+                flags: 0x2,
+                hwnd_track: hwnd.0,
+                hover_time: 0,
+            };
             TrackMouseEvent(&mut ev); // TME_LEAVE
             let row = geom_row(lparam);
             if HOVER.with(|h| h.replace(row)) != row {
@@ -562,7 +673,12 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         WM_MOUSEWHEEL_ => {
             let delta = ((wparam.0 >> 16) & 0xFFFF) as u16 as i16;
             if delta != 0 {
-                crate::tsf::post_to_window(owner_ptr(hwnd), crate::tsf::WM_SWR_CAND_WHEEL, 0, if delta < 0 { 1 } else { -1 });
+                crate::tsf::post_to_window(
+                    owner_ptr(hwnd),
+                    crate::tsf::WM_SWR_CAND_WHEEL,
+                    0,
+                    if delta < 0 { 1 } else { -1 },
+                );
             }
             LRESULT(0)
         }
@@ -671,7 +787,15 @@ impl CandPopup {
         }
         let (w, h) = measure(model, scale);
         unsafe {
-            let _ = SetWindowPos(self.hwnd, None, left, top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            let _ = SetWindowPos(
+                self.hwnd,
+                None,
+                left,
+                top,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
         }
         self.left = left;
         self.top = top;
@@ -687,11 +811,21 @@ impl CandPopup {
         }
     }
 
-    fn paint_window(&mut self, model: &PopupModel, scale: f32, theme: &Theme, w: i32, h: i32) -> bool {
+    fn paint_window(
+        &mut self,
+        model: &PopupModel,
+        scale: f32,
+        theme: &Theme,
+        w: i32,
+        h: i32,
+    ) -> bool {
         let hwnd = self.hwnd;
         let existing = self.hwnd_rt.clone();
         let rt = with_gfx(|g| unsafe {
-            let size = D2D_SIZE_U { width: w as u32, height: h as u32 };
+            let size = D2D_SIZE_U {
+                width: w as u32,
+                height: h as u32,
+            };
             let hrt = match existing {
                 Some(r) => {
                     r.Resize(&size).ok()?;
@@ -700,7 +834,10 @@ impl CandPopup {
                 None => {
                     let props = D2D1_RENDER_TARGET_PROPERTIES {
                         r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                        pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_UNKNOWN, alphaMode: D2D1_ALPHA_MODE_UNKNOWN },
+                        pixelFormat: D2D1_PIXEL_FORMAT {
+                            format: DXGI_FORMAT_UNKNOWN,
+                            alphaMode: D2D1_ALPHA_MODE_UNKNOWN,
+                        },
                         dpiX: 96.0,
                         dpiY: 96.0,
                         usage: D2D1_RENDER_TARGET_USAGE_NONE,
@@ -746,7 +883,14 @@ impl CandPopup {
         if !self.visible {
             return None;
         }
-        hit_client(x - self.left, y - self.top, self.width, self.height, self.rows, self.scale)
+        hit_client(
+            x - self.left,
+            y - self.top,
+            self.width,
+            self.height,
+            self.rows,
+            self.scale,
+        )
     }
 }
 
@@ -805,32 +949,46 @@ mod tests {
 
     fn yu_gothic_present() -> bool {
         unsafe {
-            let Ok(f) = DWriteCreateFactory::<IDWriteFactory>(DWRITE_FACTORY_TYPE_SHARED) else { return false };
+            let Ok(f) = DWriteCreateFactory::<IDWriteFactory>(DWRITE_FACTORY_TYPE_SHARED) else {
+                return false;
+            };
             let mut c: Option<IDWriteFontCollection> = None;
             if f.GetSystemFontCollection(&mut c, false).is_err() {
                 return false;
             }
             let Some(c) = c else { return false };
             let (mut idx, mut exists) = (0u32, BOOL(0));
-            c.FindFamilyName(w!("Yu Gothic"), &mut idx, &mut exists).is_ok() && exists.as_bool()
+            c.FindFamilyName(w!("Yu Gothic"), &mut idx, &mut exists)
+                .is_ok()
+                && exists.as_bool()
         }
     }
 
     /// Asserts the structural facts for one render and returns the sampled unselected-row background.
     fn check(model: &PopupModel, scale: f32, theme: &Theme, label: &str) -> [i32; 3] {
-        let (w, h, buf) = render_to_rgba(model, scale, theme).unwrap_or_else(|| panic!("{label}: render failed"));
+        let (w, h, buf) =
+            render_to_rgba(model, scale, theme).unwrap_or_else(|| panic!("{label}: render failed"));
         assert!(w > 0 && h > 0, "{label}: empty image");
         assert_eq!(buf.len(), (w * h * 4) as usize, "{label}: buffer size");
-        assert_eq!((w as i32, h as i32), measure(model, scale), "{label}: size vs measure");
+        assert_eq!(
+            (w as i32, h as i32),
+            measure(model, scale),
+            "{label}: size vs measure"
+        );
         let rh = row_height(scale);
         let py = padding_y(scale);
         let sx = w as i32 - px(6.0, scale);
         let sel = model.selected.expect("model has a selection");
         let row_mid = |i: usize| py + i as i32 * rh + rh / 2;
-        let other = (0..model.rows.len()).find(|&i| i != sel).expect("needs an unselected row");
+        let other = (0..model.rows.len())
+            .find(|&i| i != sel)
+            .expect("needs an unselected row");
         let sel_bg = px_at(&buf, w, sx, row_mid(sel));
         let bg = px_at(&buf, w, sx, row_mid(other));
-        assert!(diff(sel_bg, bg) > 30, "{label}: selected bg {sel_bg:?} vs unselected {bg:?}");
+        assert!(
+            diff(sel_bg, bg) > 30,
+            "{label}: selected bg {sel_bg:?} vs unselected {bg:?}"
+        );
         // Every row has ink (pixels away from its own background) in the text area.
         let tl = text_left(model, scale);
         for i in 0..model.rows.len() {
@@ -860,7 +1018,10 @@ mod tests {
             assert_eq!(hit_client(5, py + 1, 200, h, 3, s), Some(0));
             assert_eq!(hit_client(5, py + rh, 200, h, 3, s), Some(1));
             assert_eq!(hit_client(5, py + 3 * rh - 1, 200, h, 3, s), Some(2));
-            assert_eq!(hit_client(5, 0, 200, h, 3, s), if py == 0 { Some(0) } else { None });
+            assert_eq!(
+                hit_client(5, 0, 200, h, 3, s),
+                if py == 0 { Some(0) } else { None }
+            );
             assert_eq!(hit_client(5, h, 200, h, 3, s), None);
             assert_eq!(hit_client(-1, py + 1, 200, h, 3, s), None);
             assert_eq!(hit_client(200, py + 1, 200, h, 3, s), None);
@@ -881,8 +1042,14 @@ mod tests {
         for s in [1.0f32, 2.5] {
             let (w, h) = measure(&latin(), s);
             assert_eq!(h, height_for(3, s));
-            assert!(w >= px(120.0, s) && w <= px(600.0, s), "width {w} out of clamp at {s}");
-            let long = PopupModel { rows: vec!["x".repeat(500)], ..latin() };
+            assert!(
+                w >= px(120.0, s) && w <= px(600.0, s),
+                "width {w} out of clamp at {s}"
+            );
+            let long = PopupModel {
+                rows: vec!["x".repeat(500)],
+                ..latin()
+            };
             assert_eq!(measure(&long, s).0, px(600.0, s));
         }
     }
@@ -890,17 +1057,36 @@ mod tests {
     #[test]
     fn render_latin_light_dark_high_contrast_at_two_scales() {
         let accent = (0, 120, 215);
-        let light = Theme { dark: false, high_contrast: false, accent };
-        let dark = Theme { dark: true, high_contrast: false, accent };
-        let hc = Theme { dark: false, high_contrast: true, accent };
+        let light = Theme {
+            dark: false,
+            high_contrast: false,
+            accent,
+        };
+        let dark = Theme {
+            dark: true,
+            high_contrast: false,
+            accent,
+        };
+        let hc = Theme {
+            dark: false,
+            high_contrast: true,
+            accent,
+        };
         for scale in [1.0f32, 2.5] {
             let m = latin();
             let bl = check(&m, scale, &light, &format!("light@{scale}"));
             let bd = check(&m, scale, &dark, &format!("dark@{scale}"));
             check(&m, scale, &hc, &format!("hc@{scale}"));
-            assert!(luma(bl) > luma(bd), "light bg {bl:?} must be brighter than dark bg {bd:?} at {scale}");
+            assert!(
+                luma(bl) > luma(bd),
+                "light bg {bl:?} must be brighter than dark bg {bd:?} at {scale}"
+            );
             // No-number variant and a different selection still render with ink.
-            let m2 = PopupModel { show_numbers: false, selected: Some(2), ..latin() };
+            let m2 = PopupModel {
+                show_numbers: false,
+                selected: Some(2),
+                ..latin()
+            };
             check(&m2, scale, &light, &format!("light-nonum@{scale}"));
         }
     }
@@ -919,8 +1105,26 @@ mod tests {
         };
         let accent = (0, 120, 215);
         for scale in [1.0f32, 2.5] {
-            check(&m, scale, &Theme { dark: false, high_contrast: false, accent }, &format!("cjk-light@{scale}"));
-            check(&m, scale, &Theme { dark: true, high_contrast: false, accent }, &format!("cjk-dark@{scale}"));
+            check(
+                &m,
+                scale,
+                &Theme {
+                    dark: false,
+                    high_contrast: false,
+                    accent,
+                },
+                &format!("cjk-light@{scale}"),
+            );
+            check(
+                &m,
+                scale,
+                &Theme {
+                    dark: true,
+                    high_contrast: false,
+                    accent,
+                },
+                &format!("cjk-dark@{scale}"),
+            );
         }
     }
 }

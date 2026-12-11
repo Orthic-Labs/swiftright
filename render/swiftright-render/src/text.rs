@@ -8,7 +8,10 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::Arc;
 
-use gpui::{font, px, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Rgba, SharedString, TextRun, WindowTextSystem, WrappedLine};
+use gpui::{
+    font, px, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Rgba, SharedString,
+    TextRun, WindowTextSystem, WrappedLine,
+};
 
 use crate::abi::*;
 
@@ -133,7 +136,11 @@ impl Drop for TrackedImage {
 
 impl<T> Slab<T> {
     pub fn new(live: &'static AtomicU64, max: usize) -> Slab<T> {
-        Slab { slots: Vec::new(), live, max }
+        Slab {
+            slots: Vec::new(),
+            live,
+            max,
+        }
     }
 
     pub fn insert(&mut self, m: Arc<T>) -> Result<u64, Status> {
@@ -320,11 +327,17 @@ pub type TextCache = TextCacheOf<Measured>;
 
 impl<T: Retained> TextCacheOf<T> {
     pub fn new() -> Self {
-        TextCacheOf { map: HashMap::new(), bytes: 0 }
+        TextCacheOf {
+            map: HashMap::new(),
+            bytes: 0,
+        }
     }
 
     pub fn get(&self, key: u64, text: &str) -> Option<Arc<T>> {
-        self.map.get(&key).filter(|m| m.cached_text() == text).cloned()
+        self.map
+            .get(&key)
+            .filter(|m| m.cached_text() == text)
+            .cloned()
     }
 
     /// Drops every cached shaping (a registered font changes what a family resolves to).
@@ -360,7 +373,13 @@ impl<T: Retained> TextCacheOf<T> {
 /// Baseline placement matching CoreText/SwiftUI `Text` (measured on macOS: baseline = round(ascent) DIP below the line top at every
 /// scale; the font's leading is not placed above the text). Returns (baseline offset inside a line box in px, paint-origin shift in px):
 /// GPUI paints the baseline at half-leading + ascent, so the shift moves it to round(ascent).
-pub(crate) fn baseline_placement(line_height: f32, ascent: f32, descent: f32, ct_ascent: f32, scale: f32) -> (f32, f32) {
+pub(crate) fn baseline_placement(
+    line_height: f32,
+    ascent: f32,
+    descent: f32,
+    ct_ascent: f32,
+    scale: f32,
+) -> (f32, f32) {
     let target = ct_ascent.round();
     let gpui = (line_height - (ascent + descent)) / 2.0 + ascent;
     (target * scale, (target - gpui) * scale)
@@ -387,7 +406,13 @@ pub fn build_font(r: &Request) -> Font {
 }
 
 /// Baseline placement with a host-supplied baseline (rev 0.8 `baseline_offset_dip`): no rounding, the number is the baseline.
-pub(crate) fn exact_baseline_placement(line_height: f32, ascent: f32, descent: f32, target_dip: f32, scale: f32) -> (f32, f32) {
+pub(crate) fn exact_baseline_placement(
+    line_height: f32,
+    ascent: f32,
+    descent: f32,
+    target_dip: f32,
+    scale: f32,
+) -> (f32, f32) {
     let gpui = (line_height - (ascent + descent)) / 2.0 + ascent;
     (target_dip * scale, (target_dip - gpui) * scale)
 }
@@ -398,7 +423,11 @@ pub(crate) fn exact_baseline_placement(line_height: f32, ascent: f32, descent: f
 /// `baseline_dip` (system fonts only); a request without one keeps the plain `n x line_px` stacking. `MeasuredExt::mac_lines` makes the
 /// painter place every visual line at its reported top.
 pub(crate) fn mac_round(v: f32, mac: bool) -> f32 {
-    if mac { (v + 0.5).floor() } else { v }
+    if mac {
+        (v + 0.5).floor()
+    } else {
+        v
+    }
 }
 
 /// Height in px of an `n` line block whose line pitch is `line_px`.
@@ -413,9 +442,16 @@ pub(crate) fn line_top_px(k: usize, line_px: f32, mac: bool) -> f32 {
 
 /// Offsets in px of the `n` visual lines of the paragraph starting at global line `base`, from that paragraph's own top, taken from the
 /// reported line tops (a missing top falls back to the plain `j x line_px` advance).
-pub(crate) fn paragraph_line_offsets(tops: &[f32], base: usize, n: usize, line_px: f32) -> Vec<f32> {
+pub(crate) fn paragraph_line_offsets(
+    tops: &[f32],
+    base: usize,
+    n: usize,
+    line_px: f32,
+) -> Vec<f32> {
     let t0 = tops.get(base).copied().unwrap_or(0.0);
-    (0..n).map(|j| tops.get(base + j).map_or(j as f32 * line_px, |t| t - t0)).collect()
+    (0..n)
+        .map(|j| tops.get(base + j).map_or(j as f32 * line_px, |t| t - t0))
+        .collect()
 }
 
 /// Ordinal of the glyph cluster that contains byte `b`, given the sorted unique cluster start offsets of a paragraph.
@@ -425,7 +461,11 @@ pub(crate) fn cluster_ordinal(starts: &[usize], b: usize) -> usize {
 
 /// The id of a gpui `GlyphId` (its field is crate private; Debug prints `GlyphId(n)`).
 pub(crate) fn glyph_id_of(g: &gpui::ShapedGlyph) -> u32 {
-    format!("{:?}", g.id).trim_start_matches("GlyphId(").trim_end_matches(')').parse().unwrap_or(0)
+    format!("{:?}", g.id)
+        .trim_start_matches("GlyphId(")
+        .trim_end_matches(')')
+        .parse()
+        .unwrap_or(0)
 }
 
 /// Ellipsis appended by max-lines truncation.
@@ -453,7 +493,11 @@ pub(crate) fn shrink_prefix(kept: &str) -> String {
 /// Byte offsets (char boundaries) from `lo` to the end of `text`, ascending: the candidate cut points of the last kept line.
 pub(crate) fn cut_points(text: &str, lo: usize) -> Vec<usize> {
     let lo = lo.min(text.len());
-    let mut v: Vec<usize> = text.char_indices().map(|(i, _)| i).filter(|&i| i >= lo).collect();
+    let mut v: Vec<usize> = text
+        .char_indices()
+        .map(|(i, _)| i)
+        .filter(|&i| i >= lo)
+        .collect();
     v.push(text.len());
     v.dedup();
     v
@@ -461,14 +505,21 @@ pub(crate) fn cut_points(text: &str, lo: usize) -> Vec<usize> {
 
 /// The largest index `i` in `0..len` with `fits(i)` true, assuming `fits` is true up to some index and false after it; None when
 /// `fits(0)` is false.
-pub(crate) fn last_fitting(len: usize, mut fits: impl FnMut(usize) -> Result<bool, Status>) -> Result<Option<usize>, Status> {
+pub(crate) fn last_fitting(
+    len: usize,
+    mut fits: impl FnMut(usize) -> Result<bool, Status>,
+) -> Result<Option<usize>, Status> {
     if len == 0 || !fits(0)? {
         return Ok(None);
     }
     let (mut ok, mut bad) = (0usize, len);
     while bad - ok > 1 {
         let mid = ok + (bad - ok) / 2;
-        if fits(mid)? { ok = mid } else { bad = mid }
+        if fits(mid)? {
+            ok = mid
+        } else {
+            bad = mid
+        }
     }
     Ok(Some(ok))
 }
@@ -481,7 +532,11 @@ pub fn shape(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, S
     if n == 0 || full.lines.len() <= n {
         return Ok(full);
     }
-    let ends: Vec<usize> = full.lines.iter().map(|l| (l.utf8_start + l.utf8_len) as usize).collect();
+    let ends: Vec<usize> = full
+        .lines
+        .iter()
+        .map(|l| (l.utf8_start + l.utf8_len) as usize)
+        .collect();
     let shape_cut = |cut: usize| -> Result<Measured, Status> {
         let kept = r.text[..cut].trim_end();
         let cand = format!("{kept}{ELLIPSIS}");
@@ -542,7 +597,10 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
     let chars: Vec<char> = r.text.chars().collect();
 
     if r.text.is_empty() {
-        let empty_baseline = r.ext.and_then(|e| e.baseline_dip).map_or(lh * scale * 0.8, |b| b * scale);
+        let empty_baseline = r
+            .ext
+            .and_then(|e| e.baseline_dip)
+            .map_or(lh * scale * 0.8, |b| b * scale);
         return Ok(Measured {
             text: String::new(),
             wrapped: Vec::new(),
@@ -565,7 +623,13 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
             char_count: 0,
             key,
             src: None,
-            ext: MeasuredExt { track_dip: r.ext.map_or(0.0, |e| e.track_dip), color: r.color, font_size: r.font_size, face: face_req(r), ..Default::default() },
+            ext: MeasuredExt {
+                track_dip: r.ext.map_or(0.0, |e| e.track_dip),
+                color: r.color,
+                font_size: r.font_size,
+                face: face_req(r),
+                ..Default::default()
+            },
         });
     }
 
@@ -585,7 +649,13 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
         None
     };
     let shaped = ts
-        .shape_text(SharedString::from(r.text.to_string()), px(r.font_size * k), &[run], wrap, None)
+        .shape_text(
+            SharedString::from(r.text.to_string()),
+            px(r.font_size * k),
+            &[run],
+            wrap,
+            None,
+        )
         .map_err(|_| E_PLATFORM)?;
     let paragraph_texts: Vec<&str> = r.text.split('\n').collect();
     if shaped.len() != paragraph_texts.len() {
@@ -622,11 +692,17 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
             asc_desc = Some((f32::from(layout.ascent) / k, f32::from(layout.descent) / k));
         }
         // Rev 0.8: glyph cluster starts (tracking is added per cluster) and one record per shaped sub-run (same gpui font id).
-        let mut cluster_starts: Vec<usize> = layout.runs.iter().flat_map(|run| run.glyphs.iter().map(|g| g.index)).collect();
+        let mut cluster_starts: Vec<usize> = layout
+            .runs
+            .iter()
+            .flat_map(|run| run.glyphs.iter().map(|g| g.index))
+            .collect();
         cluster_starts.sort_unstable();
         cluster_starts.dedup();
         for (ri, run) in layout.runs.iter().enumerate() {
-            let Some(first) = run.glyphs.first() else { continue };
+            let Some(first) = run.glyphs.first() else {
+                continue;
+            };
             let next_x = layout
                 .runs
                 .get(ri + 1)
@@ -634,11 +710,18 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
                 .map_or(f32::from(layout.width), |g| f32::from(g.position.x));
             let lo = run.glyphs.iter().map(|g| g.index).min().unwrap_or(0);
             let hi = run.glyphs.iter().map(|g| g.index).max().unwrap_or(0);
-            let hi_len = ptext.get(hi..).and_then(|t| t.chars().next()).map_or(1, |c| c.len_utf8());
-            let req_family = ts.get_font_for_id(run.font_id).map(|f| f.family.to_string());
+            let hi_len = ptext
+                .get(hi..)
+                .and_then(|t| t.chars().next())
+                .map_or(1, |c| c.len_utf8());
+            let req_family = ts
+                .get_font_for_id(run.font_id)
+                .map(|f| f.family.to_string());
             run_recs.push(RunRec {
                 font_id: run.font_id.0,
-                primary: req_family.as_deref().map_or(false, |f| f.eq_ignore_ascii_case(r.family)),
+                primary: req_family
+                    .as_deref()
+                    .map_or(false, |f| f.eq_ignore_ascii_case(r.family)),
                 req_family,
                 utf8_start: (para_base + lo) as u32,
                 utf8_len: (hi + hi_len - lo) as u32,
@@ -648,7 +731,10 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
                 advance_px: (next_x - f32::from(first.position.x)) * g,
                 ascent_px: f32::from(ts.ascent(run.font_id, layout.font_size)) * g,
                 descent_px: f32::from(ts.descent(run.font_id, layout.font_size)) * g,
-                first_char: ptext.get(first.index..).and_then(|t| t.chars().next()).map_or(0, |c| c as u32),
+                first_char: ptext
+                    .get(first.index..)
+                    .and_then(|t| t.chars().next())
+                    .map_or(0, |c| c as u32),
                 first_gid: glyph_id_of(first),
             });
         }
@@ -675,7 +761,9 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
             }
             let xs = line_start_x[line];
             // Tracking: every cluster before this one on the visual line moved by t_px; this cluster's cell includes its own.
-            let n_before = cluster_ordinal(&cluster_starts, byte).saturating_sub(cluster_ordinal(&cluster_starts, line_first_byte[line])) as f32;
+            let n_before = cluster_ordinal(&cluster_starts, byte)
+                .saturating_sub(cluster_ordinal(&cluster_starts, line_first_byte[line]))
+                as f32;
             let x0 = (f32::from(layout.x_for_index(byte)) - xs) * g + t_px * n_before;
             let x1 = (f32::from(layout.x_for_index(byte + len)) - xs) * g + t_px * (n_before + 1.0);
             if x1 > line_width[line] {
@@ -748,7 +836,12 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
                 None => baseline_placement(lh, ascent, descent, ct_ascent, scale),
             }
         }
-        None => (r.ext.and_then(|e| e.baseline_dip).map_or(lh * scale * 0.8, |b| b * scale), 0.0),
+        None => (
+            r.ext
+                .and_then(|e| e.baseline_dip)
+                .map_or(lh * scale * 0.8, |b| b * scale),
+            0.0,
+        ),
     };
     if paint_dy != 0.0 {
         for (_, top) in wrapped.iter_mut() {
@@ -796,8 +889,20 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
 
 fn face_req(r: &Request) -> FaceReq {
     match r.ext {
-        Some(e) => FaceReq { family: r.family.to_string(), weight: e.weight, italic: e.italic, sim: e.sim, fallbacks: e.fallbacks.clone() },
-        None => FaceReq { family: r.family.to_string(), weight: r.weight as f32, italic: false, sim: 0, fallbacks: Vec::new() },
+        Some(e) => FaceReq {
+            family: r.family.to_string(),
+            weight: e.weight,
+            italic: e.italic,
+            sim: e.sim,
+            fallbacks: e.fallbacks.clone(),
+        },
+        None => FaceReq {
+            family: r.family.to_string(),
+            weight: r.weight as f32,
+            italic: false,
+            sim: 0,
+            fallbacks: Vec::new(),
+        },
     }
 }
 
@@ -826,7 +931,10 @@ mod baseline_tests {
 
     #[test]
     fn rounds_to_nearest_dip() {
-        assert_eq!(baseline_placement(15.0, 11.5845, 2.812, 11.5845, 2.5).0, 30.0);
+        assert_eq!(
+            baseline_placement(15.0, 11.5845, 2.812, 11.5845, 2.5).0,
+            30.0
+        );
         assert_eq!(baseline_placement(20.0, 38.67, 8.44, 38.67, 1.0).0, 39.0);
     }
 }
@@ -878,9 +986,12 @@ mod mac_block_tests {
     #[test]
     fn paragraph_offsets_come_from_the_reported_tops() {
         let tops = [0.0, 38.0, 75.0, 113.0];
-        assert_eq!(paragraph_line_offsets(&tops, 0, 3, 37.5), vec![0.0, 38.0, 75.0]);
-        assert_eq!(paragraph_line_offsets(&tops, 2, 2, 37.5), vec![0.0, 38.0]);   // second paragraph: 113 - 75
-        assert_eq!(paragraph_line_offsets(&tops, 3, 2, 37.5), vec![0.0, 37.5]);   // missing top: plain advance
+        assert_eq!(
+            paragraph_line_offsets(&tops, 0, 3, 37.5),
+            vec![0.0, 38.0, 75.0]
+        );
+        assert_eq!(paragraph_line_offsets(&tops, 2, 2, 37.5), vec![0.0, 38.0]); // second paragraph: 113 - 75
+        assert_eq!(paragraph_line_offsets(&tops, 3, 2, 37.5), vec![0.0, 37.5]); // missing top: plain advance
     }
 }
 
@@ -907,10 +1018,19 @@ mod text_cache_budget_tests {
         for i in 0..20_000u64 {
             field.push('x');
             c.put(i, Arc::new(Fake(field.clone())));
-            assert!(c.bytes() <= CACHE_BYTES, "bytes {} over budget at {}", c.bytes(), i);
+            assert!(
+                c.bytes() <= CACHE_BYTES,
+                "bytes {} over budget at {}",
+                c.bytes(),
+                i
+            );
             peak = peak.max(c.bytes());
         }
-        assert!(peak > CACHE_BYTES / 2, "the budget is used, not starved: peak {}", peak);
+        assert!(
+            peak > CACHE_BYTES / 2,
+            "the budget is used, not starved: peak {}",
+            peak
+        );
     }
 
     #[test]
@@ -952,9 +1072,18 @@ mod max_lines_tests {
 
     #[test]
     fn keeps_whole_lines_and_drops_trailing_space_and_newline() {
-        assert_eq!(limit_prefix("abc def ghi", &[4, 8, 11], 1).as_deref(), Some("abc"));
-        assert_eq!(limit_prefix("abc def ghi", &[4, 8, 11], 2).as_deref(), Some("abc def"));
-        assert_eq!(limit_prefix("ab\ncd\nef", &[3, 6, 8], 2).as_deref(), Some("ab\ncd"));
+        assert_eq!(
+            limit_prefix("abc def ghi", &[4, 8, 11], 1).as_deref(),
+            Some("abc")
+        );
+        assert_eq!(
+            limit_prefix("abc def ghi", &[4, 8, 11], 2).as_deref(),
+            Some("abc def")
+        );
+        assert_eq!(
+            limit_prefix("ab\ncd\nef", &[3, 6, 8], 2).as_deref(),
+            Some("ab\ncd")
+        );
     }
 
     #[test]

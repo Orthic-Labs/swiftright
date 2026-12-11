@@ -81,7 +81,8 @@ pub fn fill_stats(out: &mut Stats) {
     out.ime_calls = stat(S_IME_CALLS);
     out.ime_busy_rejected = stat(S_IME_BUSY);
     out.selftest_reentry_detected = stat(S_SELFTEST);
-    out.live_nodes = LIVE_TREE_NODES.load(SeqCst) + LIVE_RUNS.load(SeqCst) + LIVE_IMAGES.load(SeqCst);
+    out.live_nodes =
+        LIVE_TREE_NODES.load(SeqCst) + LIVE_RUNS.load(SeqCst) + LIVE_IMAGES.load(SeqCst);
     out.post_close_drains = stat(S_POST_DRAINS);
     out.post_close_timeouts = stat(S_POST_TIMEOUTS);
 }
@@ -100,7 +101,11 @@ pub struct Phase {
 
 impl Phase {
     pub const fn new() -> Phase {
-        Phase { count: AtomicU64::new(0), total: AtomicU64::new(0), max: AtomicU64::new(0) }
+        Phase {
+            count: AtomicU64::new(0),
+            total: AtomicU64::new(0),
+            max: AtomicU64::new(0),
+        }
     }
 
     /// Records one measured section of `ticks` QPC ticks.
@@ -359,9 +364,8 @@ pub struct Host {
     pub window_closed: Option<extern "C" fn(*mut std::ffi::c_void, u64)>,
     pub ime_get_selection:
         Option<extern "C" fn(*mut std::ffi::c_void, u64, u64, *mut Utf16Selection) -> Status>,
-    pub ime_get_marked: Option<
-        extern "C" fn(*mut std::ffi::c_void, u64, u64, *mut Utf16Range, *mut i32) -> Status,
-    >,
+    pub ime_get_marked:
+        Option<extern "C" fn(*mut std::ffi::c_void, u64, u64, *mut Utf16Range, *mut i32) -> Status>,
     pub ime_copy_text: Option<
         extern "C" fn(
             *mut std::ffi::c_void,
@@ -375,7 +379,14 @@ pub struct Host {
         ) -> Status,
     >,
     pub ime_replace: Option<
-        extern "C" fn(*mut std::ffi::c_void, u64, u64, *const Utf16Range, *const u16, u32) -> Status,
+        extern "C" fn(
+            *mut std::ffi::c_void,
+            u64,
+            u64,
+            *const Utf16Range,
+            *const u16,
+            u32,
+        ) -> Status,
     >,
     pub ime_replace_and_mark: Option<
         extern "C" fn(

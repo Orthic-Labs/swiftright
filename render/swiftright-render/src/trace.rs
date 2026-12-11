@@ -110,7 +110,11 @@ struct MemInfo {
 
 #[link(name = "kernel32")]
 extern "system" {
-    fn K32GetProcessMemoryInfo(process: *mut c_void, counters: *mut ProcessMemoryCounters, cb: u32) -> i32;
+    fn K32GetProcessMemoryInfo(
+        process: *mut c_void,
+        counters: *mut ProcessMemoryCounters,
+        cb: u32,
+    ) -> i32;
     fn GetProcessHeaps(n: u32, out: *mut *mut c_void) -> u32;
     fn HeapSummary(heap: *mut c_void, flags: u32, out: *mut HeapSummary) -> i32;
     fn VirtualQuery(addr: *const c_void, out: *mut MemInfo, len: usize) -> usize;
@@ -172,9 +176,25 @@ fn vq_sweep() -> (Vec<(usize, usize, u32)>, [u64; 3]) {
     let mut regions = Vec::new();
     let mut tot = [0u64; 3];
     let mut addr: usize = 0;
-    let mut mi = MemInfo { base: 0, alloc_base: 0, alloc_protect: 0, _pad1: 0, size: 0, state: 0, protect: 0, kind: 0, _pad2: 0 };
+    let mut mi = MemInfo {
+        base: 0,
+        alloc_base: 0,
+        alloc_protect: 0,
+        _pad1: 0,
+        size: 0,
+        state: 0,
+        protect: 0,
+        kind: 0,
+        _pad2: 0,
+    };
     while addr < 0x7FFF_FFFF_0000 {
-        let n = unsafe { VirtualQuery(addr as *const c_void, &mut mi, std::mem::size_of::<MemInfo>()) };
+        let n = unsafe {
+            VirtualQuery(
+                addr as *const c_void,
+                &mut mi,
+                std::mem::size_of::<MemInfo>(),
+            )
+        };
         if n == 0 {
             break;
         }
@@ -201,13 +221,25 @@ fn deep_sample() {
     let mut heaps = [std::ptr::null_mut::<c_void>(); 32];
     let n = unsafe { GetProcessHeaps(32, heaps.as_mut_ptr()) } as usize;
     for (i, h) in heaps.iter().take(n.min(32)).enumerate() {
-        let mut hs = HeapSummary { cb: std::mem::size_of::<HeapSummary>() as u32, allocated: 0, committed: 0, reserved: 0, max_reserve: 0 };
+        let mut hs = HeapSummary {
+            cb: std::mem::size_of::<HeapSummary>() as u32,
+            allocated: 0,
+            committed: 0,
+            reserved: 0,
+            max_reserve: 0,
+        };
         if unsafe { HeapSummary(*h, 0, &mut hs) } != 0 {
             lines.push(format!("H,{t},{i},{},{}", hs.committed, hs.allocated));
         }
     }
     let (regions, tot) = vq_sweep();
-    lines.push(format!("V,{t},{},{},{},{}", tot[0], tot[1], tot[2], regions.len()));
+    lines.push(format!(
+        "V,{t},{},{},{},{}",
+        tot[0],
+        tot[1],
+        tot[2],
+        regions.len()
+    ));
     let first = DEEP_COUNT.fetch_add(1, Relaxed) == 0;
     if first {
         *DEEP_FIRST.lock().unwrap_or_else(|e| e.into_inner()) = regions.clone();
@@ -223,15 +255,28 @@ fn deep_sample() {
 
 /// Reads `SWR_FRAME_LOG` and, when set, allocates the buffers. Call once, early.
 pub fn init() {
-    let Ok(path) = std::env::var("SWR_FRAME_LOG") else { return };
+    let Ok(path) = std::env::var("SWR_FRAME_LOG") else {
+        return;
+    };
     if path.trim().is_empty() {
         return;
     }
     *PATH.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
-    SPANS.lock().unwrap_or_else(|e| e.into_inner()).reserve_exact(MAX_SPANS);
-    EDGES.lock().unwrap_or_else(|e| e.into_inner()).reserve_exact(MAX_EDGES);
-    MEM.lock().unwrap_or_else(|e| e.into_inner()).reserve_exact(MAX_MEM);
-    if std::env::var("SWR_MEM_DEEP").map(|v| v.trim() == "1").unwrap_or(false) {
+    SPANS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .reserve_exact(MAX_SPANS);
+    EDGES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .reserve_exact(MAX_EDGES);
+    MEM.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .reserve_exact(MAX_MEM);
+    if std::env::var("SWR_MEM_DEEP")
+        .map(|v| v.trim() == "1")
+        .unwrap_or(false)
+    {
         DEEP.store(true, Relaxed);
     }
     ENABLED.store(true, Relaxed);
@@ -289,7 +334,9 @@ pub fn dump() {
         return;
     }
     ENABLED.store(false, Relaxed);
-    let Some(path) = PATH.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+    let Some(path) = PATH.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+        return;
+    };
     let mut out = String::with_capacity(4 << 20);
     out.push_str(&format!("# swr-trace qpc_hz={}\n", qpc_freq()));
     out.push_str("# kinds: 1=wm_paint 2=frame 3=paint_root 4=paced_handler 5=commit 6=host_tick 7=host_drain 8=present 9=ime_callback\n");

@@ -31,11 +31,15 @@ pub struct FontMeta {
 }
 
 fn be16(b: &[u8], o: usize) -> Option<u16> {
-    Some(u16::from_be_bytes(b.get(o..o.checked_add(2)?)?.try_into().ok()?))
+    Some(u16::from_be_bytes(
+        b.get(o..o.checked_add(2)?)?.try_into().ok()?,
+    ))
 }
 
 fn be32(b: &[u8], o: usize) -> Option<u32> {
-    Some(u32::from_be_bytes(b.get(o..o.checked_add(4)?)?.try_into().ok()?))
+    Some(u32::from_be_bytes(
+        b.get(o..o.checked_add(4)?)?.try_into().ok()?,
+    ))
 }
 
 /// Finds `tag` in the table directory of the face at `face_off`; returns (offset, length), bounds-checked.
@@ -61,10 +65,17 @@ fn decode_name(raw: &[u8], platform: u16) -> Option<String> {
             if raw.len() % 2 != 0 {
                 return None;
             }
-            let u: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+            let u: Vec<u16> = raw
+                .chunks_exact(2)
+                .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                .collect();
             String::from_utf16(&u).ok()
         }
-        1 => Some(raw.iter().map(|&c| if c < 0x80 { c as char } else { '?' }).collect()),
+        1 => Some(
+            raw.iter()
+                .map(|&c| if c < 0x80 { c as char } else { '?' })
+                .collect(),
+        ),
         _ => None,
     }
 }
@@ -88,13 +99,27 @@ fn family_name(b: &[u8], face_off: usize) -> Option<String> {
             continue;
         }
         let s_start = str_off.checked_add(soff)?;
-        let Some(raw) = t.get(s_start..s_start.checked_add(slen)?) else { continue };
-        let Some(s) = decode_name(raw, platform) else { continue };
+        let Some(raw) = t.get(s_start..s_start.checked_add(slen)?) else {
+            continue;
+        };
+        let Some(s) = decode_name(raw, platform) else {
+            continue;
+        };
         if s.is_empty() {
             continue;
         }
         let rank = (if name_id == 16 { 0 } else { 4 })
-            + (match platform { 3 => if lang == 0x409 { 0 } else { 1 }, 0 => 2, _ => 3 });
+            + (match platform {
+                3 => {
+                    if lang == 0x409 {
+                        0
+                    } else {
+                        1
+                    }
+                }
+                0 => 2,
+                _ => 3,
+            });
         if best.as_ref().map_or(true, |(r0, _)| rank < *r0) {
             best = Some((rank, s));
         }
@@ -120,12 +145,26 @@ fn name_id_string(b: &[u8], face_off: usize, want: u16) -> Option<String> {
         let slen = be16(t, r + 8)? as usize;
         let soff = be16(t, r + 10)? as usize;
         let s_start = str_off.checked_add(soff)?;
-        let Some(raw) = t.get(s_start..s_start.checked_add(slen)?) else { continue };
-        let Some(s) = decode_name(raw, platform) else { continue };
+        let Some(raw) = t.get(s_start..s_start.checked_add(slen)?) else {
+            continue;
+        };
+        let Some(s) = decode_name(raw, platform) else {
+            continue;
+        };
         if s.is_empty() {
             continue;
         }
-        let rank = match platform { 3 => if lang == 0x409 { 0 } else { 1 }, 0 => 2, _ => 3 };
+        let rank = match platform {
+            3 => {
+                if lang == 0x409 {
+                    0
+                } else {
+                    1
+                }
+            }
+            0 => 2,
+            _ => 3,
+        };
         if best.as_ref().map_or(true, |(r0, _)| rank < *r0) {
             best = Some((rank, s));
         }
@@ -135,8 +174,12 @@ fn name_id_string(b: &[u8], face_off: usize, want: u16) -> Option<String> {
 
 /// Italic or oblique per OS/2 fsSelection (bit 0 italic, bit 9 oblique) or head macStyle (bit 1).
 fn is_italic(b: &[u8], face_off: usize) -> bool {
-    let fs = table(b, face_off, b"OS/2").and_then(|(o, l)| if l >= 64 { be16(b, o + 62) } else { None }).unwrap_or(0);
-    let mac = table(b, face_off, b"head").and_then(|(o, l)| if l >= 46 { be16(b, o + 44) } else { None }).unwrap_or(0);
+    let fs = table(b, face_off, b"OS/2")
+        .and_then(|(o, l)| if l >= 64 { be16(b, o + 62) } else { None })
+        .unwrap_or(0);
+    let mac = table(b, face_off, b"head")
+        .and_then(|(o, l)| if l >= 46 { be16(b, o + 44) } else { None })
+        .unwrap_or(0);
     fs & 0x1 != 0 || fs & 0x200 != 0 || mac & 0x2 != 0
 }
 
@@ -165,7 +208,10 @@ pub fn parse(b: &[u8]) -> Result<FontMeta, Status> {
     if table(b, first, b"head").is_none() || table(b, first, b"name").is_none() {
         return Err(E_BAD_ARG);
     }
-    if table(b, first, b"glyf").is_none() && table(b, first, b"CFF ").is_none() && table(b, first, b"CFF2").is_none() {
+    if table(b, first, b"glyf").is_none()
+        && table(b, first, b"CFF ").is_none()
+        && table(b, first, b"CFF2").is_none()
+    {
         return Err(E_BAD_ARG);
     }
     let family = family_name(b, first).ok_or(E_BAD_ARG)?;
@@ -191,7 +237,15 @@ pub fn parse(b: &[u8]) -> Result<FontMeta, Status> {
     let italic = is_italic(b, first);
     let ps_name = name_id_string(b, first, 6).unwrap_or_default();
     let version = name_id_string(b, first, 5).unwrap_or_default();
-    Ok(FontMeta { family, weight, face_count: faces, hhea_em, italic, ps_name, version })
+    Ok(FontMeta {
+        family,
+        weight,
+        face_count: faces,
+        hhea_em,
+        italic,
+        ps_name,
+        version,
+    })
 }
 
 // ------------------------------------------------------------------ SHA-256
@@ -209,7 +263,8 @@ const K: [u32; 64] = [
 
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
     ];
     let mut msg = data.to_vec();
     msg.push(0x80);
@@ -220,22 +275,43 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     for chunk in msg.chunks_exact(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
-            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
+            w[i] = u32::from_be_bytes([
+                chunk[4 * i],
+                chunk[4 * i + 1],
+                chunk[4 * i + 2],
+                chunk[4 * i + 3],
+            ]);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
         }
         let mut v = h;
         for i in 0..64 {
             let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
             let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
-            let t1 = v[7].wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let t1 = v[7]
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
             let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
             let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
             let t2 = s0.wrapping_add(maj);
-            v = [t1.wrapping_add(t2), v[0], v[1], v[2], v[3].wrapping_add(t1), v[4], v[5], v[6]];
+            v = [
+                t1.wrapping_add(t2),
+                v[0],
+                v[1],
+                v[2],
+                v[3].wrapping_add(t1),
+                v[4],
+                v[5],
+                v[6],
+            ];
         }
         for i in 0..8 {
             h[i] = h[i].wrapping_add(v[i]);
@@ -272,7 +348,10 @@ pub fn key(family: &str) -> String {
 
 impl Registry {
     pub const fn new() -> Registry {
-        Registry { entries: Vec::new(), shaped: Vec::new() }
+        Registry {
+            entries: Vec::new(),
+            shaped: Vec::new(),
+        }
     }
 
     pub fn find_sha(&self, sha: &[u8; 32]) -> Option<&Entry> {
@@ -305,7 +384,12 @@ impl Registry {
     /// are slot + 1 in the low 32 bits with generation 1 in the high 32 bits; they never go stale.
     pub fn add(&mut self, meta: FontMeta, sha256: [u8; 32]) -> Entry {
         let handle = (1u64 << 32) | (self.entries.len() as u64 + 1);
-        let e = Entry { handle, meta, sha256, bytes: None };
+        let e = Entry {
+            handle,
+            meta,
+            sha256,
+            bytes: None,
+        };
         self.entries.push(e.clone());
         e
     }
@@ -320,11 +404,19 @@ impl Registry {
     /// Every registered face of `family` (case-insensitive): a family can span several files (Regular, Bold, Italic).
     pub fn family_entries(&self, family: &str) -> Vec<Entry> {
         let k = key(family);
-        self.entries.iter().filter(|e| key(&e.meta.family) == k).cloned().collect()
+        self.entries
+            .iter()
+            .filter(|e| key(&e.meta.family) == k)
+            .cloned()
+            .collect()
     }
 
     /// Where `family` will be shaped from. `system_listed` asks the text system whether it lists the family.
-    pub fn resolve(&self, family: &str, system_listed: impl Fn(&str) -> bool) -> (u32, Option<&Entry>) {
+    pub fn resolve(
+        &self,
+        family: &str,
+        system_listed: impl Fn(&str) -> bool,
+    ) -> (u32, Option<&Entry>) {
         if let Some(e) = self.find_family(family) {
             (FONT_SRC_BUNDLED, Some(e))
         } else if system_listed(family) {
@@ -374,10 +466,19 @@ mod tests {
 
     #[test]
     fn sha256_known_vectors() {
-        assert_eq!(hex(&sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        assert_eq!(hex(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            hex(&sha256(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hex(&sha256(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         let two_blocks = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-        assert_eq!(hex(&sha256(two_blocks)), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+        assert_eq!(
+            hex(&sha256(two_blocks)),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
     }
 
     #[test]

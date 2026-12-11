@@ -37,10 +37,23 @@ pub struct Pick {
 /// DirectWrite simulates bold for a request at or above semi-bold when no real face is that heavy.
 pub const BOLD_SIM_THRESHOLD: u32 = 600;
 
-pub fn pick_face(faces: &[FaceEntry], want_weight: u32, want_italic: bool, forbid_bold: bool, forbid_oblique: bool) -> Pick {
+pub fn pick_face(
+    faces: &[FaceEntry],
+    want_weight: u32,
+    want_italic: bool,
+    forbid_bold: bool,
+    forbid_oblique: bool,
+) -> Pick {
     let want = want_weight.clamp(1, 1000);
     if faces.is_empty() {
-        return Pick { found: false, weight: 0, italic: want_italic, sim: 0, ignored: 0, weight_for_gpui: want as f32 };
+        return Pick {
+            found: false,
+            weight: 0,
+            italic: want_italic,
+            sim: 0,
+            ignored: 0,
+            weight_for_gpui: want as f32,
+        };
     }
     let mut ignored = 0u32;
     let mut sim = 0u32;
@@ -91,7 +104,14 @@ pub fn pick_face(faces: &[FaceEntry], want_weight: u32, want_italic: bool, forbi
     if resolved != want && !(sim & SIMFLAG_BOLD != 0) {
         ignored |= M08_IGN_WEIGHT_SNAPPED;
     }
-    Pick { found: true, weight: resolved, italic: italic_out, sim, ignored, weight_for_gpui }
+    Pick {
+        found: true,
+        weight: resolved,
+        italic: italic_out,
+        sim,
+        ignored,
+        weight_for_gpui,
+    }
 }
 
 // ------------------------------------------------------------- tags, features
@@ -99,12 +119,15 @@ pub fn pick_face(faces: &[FaceEntry], want_weight: u32, want_italic: bool, forbi
 /// "kern" <-> SWR_TAG('k','e','r','n'): first character in the high byte.
 pub fn tag_string(tag: u32) -> Option<String> {
     let b = tag.to_be_bytes();
-    b.iter().all(|c| (0x20..0x7F).contains(c)).then(|| String::from_utf8_lossy(&b).to_string())
+    b.iter()
+        .all(|c| (0x20..0x7F).contains(c))
+        .then(|| String::from_utf8_lossy(&b).to_string())
 }
 
 pub fn tag_from(s: &str) -> Option<u32> {
     let b = s.as_bytes();
-    (b.len() == 4 && b.iter().all(|c| (0x20..0x7F).contains(c))).then(|| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+    (b.len() == 4 && b.iter().all(|c| (0x20..0x7F).contains(c)))
+        .then(|| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
 
 /// Feature list of a request: at most FEATURES_MAX entries, every tag four printable ASCII bytes.
@@ -112,7 +135,9 @@ pub fn features_from(raw: &[Feature]) -> Result<Vec<(String, u32)>, Status> {
     if raw.len() > FEATURES_MAX {
         return Err(E_TOO_LARGE);
     }
-    raw.iter().map(|f| tag_string(f.tag).map(|t| (t, f.value)).ok_or(E_BAD_ARG)).collect()
+    raw.iter()
+        .map(|f| tag_string(f.tag).map(|t| (t, f.value)).ok_or(E_BAD_ARG))
+        .collect()
 }
 
 // -------------------------------------------------------------- sfnt metrics
@@ -169,7 +194,11 @@ pub fn metrics_from_tables(head: &[u8], hhea: &[u8], os2: Option<&[u8]>) -> Opti
 
 /// From a whole font file (first face of a collection).
 pub fn file_metrics(b: &[u8]) -> Option<RawMetrics> {
-    let first = if b.get(0..4)? == b"ttcf" { u32::from_be_bytes(b.get(12..16)?.try_into().ok()?) as usize } else { 0 };
+    let first = if b.get(0..4)? == b"ttcf" {
+        u32::from_be_bytes(b.get(12..16)?.try_into().ok()?) as usize
+    } else {
+        0
+    };
     let slice = |tag: &[u8; 4]| font::table(b, first, tag).map(|(o, l)| &b[o..o + l]);
     metrics_from_tables(slice(b"head")?, slice(b"hhea")?, slice(b"OS/2"))
 }
@@ -198,27 +227,50 @@ mod tests {
 
     /// Segoe UI Variable Text on the measured build (G11): Light 300, Semilight 350, Regular 400, Semibold 600, Bold 700.
     fn variable_text() -> Vec<FaceEntry> {
-        vec![f(300, false), f(350, false), f(400, false), f(600, false), f(700, false)]
+        vec![
+            f(300, false),
+            f(350, false),
+            f(400, false),
+            f(600, false),
+            f(700, false),
+        ]
     }
 
     #[test]
     fn weights_snap_to_named_instances_like_the_measured_directwrite_matches() {
         let v = variable_text();
         // G11: request 500 gives Semibold, 100 and 200 give Light, 800 and 900 give Bold.
-        for (want, got) in [(500, 600), (100, 300), (200, 300), (800, 700), (900, 700), (400, 400), (350, 350), (649, 600), (650, 700), (449, 400)] {
+        for (want, got) in [
+            (500, 600),
+            (100, 300),
+            (200, 300),
+            (800, 700),
+            (900, 700),
+            (400, 400),
+            (350, 350),
+            (649, 600),
+            (650, 700),
+            (449, 400),
+        ] {
             let p = pick_face(&v, want, false, false, false);
             assert!(p.found);
             assert_eq!(p.weight, got, "request {want}");
             assert_eq!(p.sim, 0, "a real face exists: no simulation for {want}");
         }
         // The weight handed to gpui is the instance itself, so gpui selects the same face.
-        assert_eq!(pick_face(&v, 500, false, false, false).weight_for_gpui, 600.0);
+        assert_eq!(
+            pick_face(&v, 500, false, false, false).weight_for_gpui,
+            600.0
+        );
     }
 
     #[test]
     fn inexact_weight_is_reported_and_exact_is_not() {
         let v = variable_text();
-        assert_eq!(pick_face(&v, 500, false, false, false).ignored & M08_IGN_WEIGHT_SNAPPED, M08_IGN_WEIGHT_SNAPPED);
+        assert_eq!(
+            pick_face(&v, 500, false, false, false).ignored & M08_IGN_WEIGHT_SNAPPED,
+            M08_IGN_WEIGHT_SNAPPED
+        );
         assert_eq!(pick_face(&v, 600, false, false, false).ignored, 0);
         assert_eq!(pick_face(&v, 400, false, false, false).ignored, 0);
     }
@@ -226,7 +278,14 @@ mod tests {
     #[test]
     fn heavy_request_takes_a_real_black_when_the_family_has_one() {
         // Static Segoe UI has Black 900 (G11): 800 and 900 map to Black there.
-        let segoe = vec![f(300, false), f(350, false), f(400, false), f(600, false), f(700, false), f(900, false)];
+        let segoe = vec![
+            f(300, false),
+            f(350, false),
+            f(400, false),
+            f(600, false),
+            f(700, false),
+            f(900, false),
+        ];
         assert_eq!(pick_face(&segoe, 800, false, false, false).weight, 900);
         assert_eq!(pick_face(&segoe, 900, false, false, false).weight, 900);
         assert_eq!(pick_face(&segoe, 900, false, false, false).sim, 0);
@@ -238,13 +297,23 @@ mod tests {
         let tinos = vec![f(400, false)];
         let p = pick_face(&tinos, 700, false, false, false);
         assert_eq!((p.weight, p.sim), (400, SIMFLAG_BOLD));
-        assert_eq!(p.weight_for_gpui, 700.0, "allowed: gpui is asked for 700 and simulates, as in 0.6");
-        assert_eq!(p.ignored & M08_IGN_WEIGHT_SNAPPED, 0, "a simulated bold is not a snap");
+        assert_eq!(
+            p.weight_for_gpui, 700.0,
+            "allowed: gpui is asked for 700 and simulates, as in 0.6"
+        );
+        assert_eq!(
+            p.ignored & M08_IGN_WEIGHT_SNAPPED,
+            0,
+            "a simulated bold is not a snap"
+        );
         // Forbidden: the real face is drawn and the dropped simulation is reported (the Mac does not synthesise, G27).
         let q = pick_face(&tinos, 700, false, true, false);
         assert_eq!((q.weight, q.sim), (400, 0));
         assert_eq!(q.weight_for_gpui, 400.0);
-        assert_eq!(q.ignored & M08_IGN_SIM_BOLD_DROPPED, M08_IGN_SIM_BOLD_DROPPED);
+        assert_eq!(
+            q.ignored & M08_IGN_SIM_BOLD_DROPPED,
+            M08_IGN_SIM_BOLD_DROPPED
+        );
         // A light request never triggers bold simulation.
         assert_eq!(pick_face(&tinos, 300, false, false, false).sim, 0);
         // With a real Bold registered nothing is simulated.
@@ -262,7 +331,10 @@ mod tests {
         let forbid = pick_face(&tinos, 400, true, false, true);
         assert!(!forbid.italic, "upright face drawn instead");
         assert_eq!(forbid.sim, 0);
-        assert_eq!(forbid.ignored & M08_IGN_SIM_OBLIQUE_DROPPED, M08_IGN_SIM_OBLIQUE_DROPPED);
+        assert_eq!(
+            forbid.ignored & M08_IGN_SIM_OBLIQUE_DROPPED,
+            M08_IGN_SIM_OBLIQUE_DROPPED
+        );
         let with_italic = vec![f(400, false), f(400, true)];
         let real = pick_face(&with_italic, 400, true, true, true);
         assert!(real.italic);
@@ -300,12 +372,35 @@ mod tests {
 
     #[test]
     fn feature_list_limits() {
-        let ok: Vec<Feature> = (0..16).map(|_| Feature { tag: 0x6B65726E, value: 1 }).collect();
+        let ok: Vec<Feature> = (0..16)
+            .map(|_| Feature {
+                tag: 0x6B65726E,
+                value: 1,
+            })
+            .collect();
         assert_eq!(features_from(&ok).unwrap().len(), 16);
-        let many: Vec<Feature> = (0..17).map(|_| Feature { tag: 0x6B65726E, value: 1 }).collect();
+        let many: Vec<Feature> = (0..17)
+            .map(|_| Feature {
+                tag: 0x6B65726E,
+                value: 1,
+            })
+            .collect();
         assert_eq!(features_from(&many), Err(E_TOO_LARGE));
-        assert_eq!(features_from(&[Feature { tag: 0x01020304, value: 1 }]), Err(E_BAD_ARG));
-        assert_eq!(features_from(&[Feature { tag: 0x6B65726E, value: 1 }]).unwrap(), vec![("kern".to_string(), 1)]);
+        assert_eq!(
+            features_from(&[Feature {
+                tag: 0x01020304,
+                value: 1
+            }]),
+            Err(E_BAD_ARG)
+        );
+        assert_eq!(
+            features_from(&[Feature {
+                tag: 0x6B65726E,
+                value: 1
+            }])
+            .unwrap(),
+            vec![("kern".to_string(), 1)]
+        );
     }
 
     #[test]
@@ -313,8 +408,14 @@ mod tests {
         // Values read from the Tinos Regular tables (head, hhea, OS/2 v4) independently of this code.
         let m = file_metrics(TINOS).unwrap();
         assert_eq!(m.units_per_em, 2048);
-        assert_eq!((m.hhea_ascent, m.hhea_descent, m.hhea_line_gap), (1825, -443, 87));
-        assert_eq!((m.typo_ascent, m.typo_descent, m.typo_line_gap), (1420, -442, 307));
+        assert_eq!(
+            (m.hhea_ascent, m.hhea_descent, m.hhea_line_gap),
+            (1825, -443, 87)
+        );
+        assert_eq!(
+            (m.typo_ascent, m.typo_descent, m.typo_line_gap),
+            (1420, -442, 307)
+        );
         assert_eq!((m.win_ascent, m.win_descent), (1825, 443));
         assert_eq!((m.x_height, m.cap_height), (940, 1341));
     }
@@ -328,7 +429,10 @@ mod tests {
         hhea[4] = 0x07;
         hhea[5] = 0x21;
         let m = metrics_from_tables(&head, &hhea, None).unwrap();
-        assert_eq!((m.units_per_em, m.hhea_ascent, m.typo_ascent, m.cap_height), (2048, 1825, 0, 0));
+        assert_eq!(
+            (m.units_per_em, m.hhea_ascent, m.typo_ascent, m.cap_height),
+            (2048, 1825, 0, 0)
+        );
         assert_eq!(file_metrics(&[1, 2, 3]), None);
     }
 

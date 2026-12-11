@@ -32,7 +32,9 @@ pub struct CandState {
 impl CandState {
     /// Absolute index of the first candidate on the current page (0 without a page table).
     pub fn first_on_page(&self) -> usize {
-        self.page_starts.get(self.page as usize).map_or(0, |&s| s as usize)
+        self.page_starts
+            .get(self.page as usize)
+            .map_or(0, |&s| s as usize)
     }
 
     /// Number of rows on the current page.
@@ -58,7 +60,13 @@ pub enum Side {
 /// screen pixels. Prefers below the anchor; flips above when there is no room below; `prev == Some(Above)` keeps it above while
 /// that still fits (hysteresis, so the list does not jump between sides while it changes height). When neither side fits it
 /// uses the bigger side and clamps to the work area edge.
-pub fn place(anchor: Rect, work: Rect, size: (i32, i32), scale: f32, prev: Option<Side>) -> (Rect, Side) {
+pub fn place(
+    anchor: Rect,
+    work: Rect,
+    size: (i32, i32),
+    scale: f32,
+    prev: Option<Side>,
+) -> (Rect, Side) {
     let (w, h) = size;
     let g = (2.0 * scale).round() as i32;
     let below_top = anchor.bottom + g;
@@ -76,7 +84,15 @@ pub fn place(anchor: Rect, work: Rect, size: (i32, i32), scale: f32, prev: Optio
     };
     let mut left = anchor.left - (8.0 * scale).round() as i32;
     left = left.min(work.right - w).max(work.left);
-    (Rect { left, top, right: left + w, bottom: top + h }, side)
+    (
+        Rect {
+            left,
+            top,
+            right: left + w,
+            bottom: top + h,
+        },
+        side,
+    )
 }
 
 /// The row under (x, y) when rows of height `row_h` stack from `rect.top` across `rect`'s width; None outside.
@@ -99,10 +115,20 @@ pub fn popup_width(max_text_w: i32, number_col_w: i32, pad: i32, scale: f32, wor
 mod tests {
     use super::*;
 
-    const WORK: Rect = Rect { left: 0, top: 0, right: 1920, bottom: 1080 };
+    const WORK: Rect = Rect {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 1080,
+    };
 
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
-        Rect { left, top, right, bottom }
+        Rect {
+            left,
+            top,
+            right,
+            bottom,
+        }
     }
 
     #[test]
@@ -133,14 +159,23 @@ mod tests {
     fn place_hysteresis_keeps_above() {
         let a = r(100, 500, 110, 520);
         assert_eq!(place(a, WORK, (200, 150), 1.0, None).1, Side::Below);
-        assert_eq!(place(a, WORK, (200, 150), 1.0, Some(Side::Below)).1, Side::Below);
+        assert_eq!(
+            place(a, WORK, (200, 150), 1.0, Some(Side::Below)).1,
+            Side::Below
+        );
         let (rc, side) = place(a, WORK, (200, 150), 1.0, Some(Side::Above));
         assert_eq!((side, rc.top, rc.bottom), (Side::Above, 348, 498));
     }
 
     #[test]
     fn place_hysteresis_gives_up_when_above_no_longer_fits() {
-        let (rc, side) = place(r(100, 100, 110, 120), WORK, (200, 150), 1.0, Some(Side::Above));
+        let (rc, side) = place(
+            r(100, 100, 110, 120),
+            WORK,
+            (200, 150),
+            1.0,
+            Some(Side::Above),
+        );
         assert_eq!((side, rc.top), (Side::Below, 122));
     }
 
@@ -217,7 +252,13 @@ mod tests {
         assert_eq!(popup_width(2000, 20, 16, 2.5, 1000), 1000);
     }
 
-    fn state(strings: &[&str], selection: usize, page: u32, starts: &[u32], count: u32) -> CandState {
+    fn state(
+        strings: &[&str],
+        selection: usize,
+        page: u32,
+        starts: &[u32],
+        count: u32,
+    ) -> CandState {
         CandState {
             strings: strings.iter().map(|s| s.to_string()).collect(),
             selection,

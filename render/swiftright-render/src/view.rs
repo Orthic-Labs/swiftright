@@ -14,11 +14,11 @@ use std::sync::{Arc, Mutex};
 
 use accesskit_windows::{SubclassingAdapter, HWND as AkHWND};
 use gpui::{
-    canvas, div, fill, point, prelude::*, px, rgba, size, App, AsyncApp, Application, Bounds,
+    canvas, div, fill, point, prelude::*, px, rgba, size, App, Application, AsyncApp, Bounds,
     ContentMask, Context, Corners, ElementInputHandler, Entity, EntityInputHandler, FocusHandle,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    RenderImage, TextAlign, TitlebarOptions, UTF16Selection, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowHandle, WindowOptions, WindowTextSystem,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Render, RenderImage, TextAlign, TitlebarOptions, UTF16Selection, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions, WindowTextSystem,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -70,7 +70,12 @@ struct WinPoint {
 
 #[link(name = "shcore")]
 extern "system" {
-    fn GetDpiForMonitor(monitor: *mut c_void, dpi_type: i32, dpi_x: *mut u32, dpi_y: *mut u32) -> i32;
+    fn GetDpiForMonitor(
+        monitor: *mut c_void,
+        dpi_type: i32,
+        dpi_x: *mut u32,
+        dpi_y: *mut u32,
+    ) -> i32;
 }
 
 /// The primary monitor's effective DPI over 96 (GPUI opens the window on the primary display), or 1.0 when it cannot be read.
@@ -220,8 +225,17 @@ static MODAL_LEGACY_SPAWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new(
 /// (`cx.spawn(run_modal)`), so the lost-wake stall can be reproduced for an A/B proof. Default: the posted-message path.
 fn modal_legacy_spawn() -> bool {
     *MODAL_LEGACY_SPAWN.get_or_init(|| {
-        let v = std::env::var("SWR_MODAL_LEGACY_SPAWN").map(|v| v.trim() == "1").unwrap_or(false);
-        eprintln!("[swiftright-render] modal start path: {}", if v { "spawn (SWR_MODAL_LEGACY_SPAWN=1, diagnostic)" } else { "posted (WM_SWR_MODAL)" });
+        let v = std::env::var("SWR_MODAL_LEGACY_SPAWN")
+            .map(|v| v.trim() == "1")
+            .unwrap_or(false);
+        eprintln!(
+            "[swiftright-render] modal start path: {}",
+            if v {
+                "spawn (SWR_MODAL_LEGACY_SPAWN=1, diagnostic)"
+            } else {
+                "posted (WM_SWR_MODAL)"
+            }
+        );
         v
     })
 }
@@ -250,7 +264,11 @@ fn on_modal_message() {
     if let Some(req) = pending {
         if !SHUTDOWN.load(SeqCst) {
             // A panic must not unwind out of the window procedure.
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_modal(req, "posted", queued))).is_err() {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                run_modal(req, "posted", queued)
+            }))
+            .is_err()
+            {
                 eprintln!("[swiftright-render] modal panicked (path=posted)");
             }
         }
@@ -262,7 +280,10 @@ fn on_modal_message() {
 static DROPPED_IMAGES: Mutex<Vec<Arc<RenderImage>>> = Mutex::new(Vec::new());
 
 pub fn queue_image_drop(img: Arc<RenderImage>) {
-    DROPPED_IMAGES.lock().unwrap_or_else(|e| e.into_inner()).push(img);
+    DROPPED_IMAGES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(img);
 }
 
 pub fn queue_modal(p: ModalPending) -> Status {
@@ -346,14 +367,21 @@ fn run_dialog(req: &ModalPending) -> ItemResult {
     let buttons: Vec<TaskDialogButton> = texts
         .iter()
         .enumerate()
-        .map(|(i, t)| TaskDialogButton { id: TD_BUTTON_BASE + i as i32, text: t.as_ptr() })
+        .map(|(i, t)| TaskDialogButton {
+            id: TD_BUTTON_BASE + i as i32,
+            text: t.as_ptr(),
+        })
         .collect();
     let cfg = TaskDialogConfig {
         cb_size: std::mem::size_of::<TaskDialogConfig>() as u32,
         hwnd_parent: owner,
         h_instance: std::ptr::null_mut(),
         flags: TDF_ALLOW_DIALOG_CANCELLATION
-            | if owner.is_null() { 0 } else { TDF_POSITION_RELATIVE_TO_WINDOW },
+            | if owner.is_null() {
+                0
+            } else {
+                TDF_POSITION_RELATIVE_TO_WINDOW
+            },
         common_buttons: 0,
         window_title: title.as_ptr(),
         main_icon: std::ptr::null(),
@@ -377,7 +405,12 @@ fn run_dialog(req: &ModalPending) -> ItemResult {
     };
     let mut pressed = 0i32;
     let hr = unsafe {
-        TaskDialogIndirect(&cfg, &mut pressed, std::ptr::null_mut(), std::ptr::null_mut())
+        TaskDialogIndirect(
+            &cfg,
+            &mut pressed,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
     };
     if hr < 0 {
         eprintln!("[swiftright-render] TaskDialogIndirect hr={:#x}", hr as u32);
@@ -498,8 +531,14 @@ fn ax_retry_wait(rest_ns: u64) -> std::time::Duration {
 
 fn ax_policy() -> &'static AxPolicy {
     AX_POLICY.get_or_init(|| {
-        let off = std::env::var("SWR_AX_OFF").map(|v| v.trim() == "1").unwrap_or(false);
-        let ms = std::env::var("SWR_AX_MIN_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(DEFAULT_AX_MIN_MS).max(0.0);
+        let off = std::env::var("SWR_AX_OFF")
+            .map(|v| v.trim() == "1")
+            .unwrap_or(false);
+        let ms = std::env::var("SWR_AX_MIN_MS")
+            .ok()
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .unwrap_or(DEFAULT_AX_MIN_MS)
+            .max(0.0);
         let min_ticks = (ms * qpc_freq() as f64 / 1000.0) as i64;
         if off || min_ticks > 0 {
             eprintln!("[swiftright-render] ax publication policy: off={off} min_interval_ms={ms}");
@@ -593,7 +632,8 @@ fn on_pointer(action: u32, p: gpui::Point<Pixels>, m: &gpui::Modifiers, clicks: 
 
 /// Rev 0.9: a pointer move (hover, drag) for a host that asked for them. The hit node is the one under the pointer; `left_down`
 /// says the primary button is held. Identical consecutive positions are dropped.
-static LAST_MOVE: std::sync::Mutex<(i64, i64, bool)> = std::sync::Mutex::new((i64::MIN, i64::MIN, false));
+static LAST_MOVE: std::sync::Mutex<(i64, i64, bool)> =
+    std::sync::Mutex::new((i64::MIN, i64::MIN, false));
 
 fn on_pointer_move(p: gpui::Point<Pixels>, left_down: bool, m: &gpui::Modifiers, scale: f32) {
     if !POINTER_MOVES.load(SeqCst) {
@@ -641,7 +681,11 @@ pub(crate) fn wheel_modifiers(keys: u32, alt: bool, d0: i32, d1: i32) -> u32 {
     (if keys & 0x8 != 0 { MOD_CTRL } else { 0 })
         | (if keys & 0x4 != 0 { MOD_SHIFT } else { 0 })
         | (if alt { MOD_ALT } else { 0 })
-        | (if d0 % WHEEL_DELTA != 0 || d1 % WHEEL_DELTA != 0 { MOD_PRECISE } else { 0 })
+        | (if d0 % WHEEL_DELTA != 0 || d1 % WHEEL_DELTA != 0 {
+            MOD_PRECISE
+        } else {
+            0
+        })
 }
 
 /// Rev 0.11: WM_MOUSEWHEEL (vertical, `i0`) / WM_MOUSEHWHEEL (horizontal, `i1`) for a host that asked for them. The position is
@@ -658,7 +702,11 @@ fn on_wheel(hwnd: *mut c_void, msg: u32, w: usize, l: isize) -> bool {
         return false;
     }
     let (x, y) = (pt[0] as f32, pt[1] as f32);
-    let (d0, d1) = if msg == WM_MOUSEHWHEEL { (0, delta) } else { (delta, 0) };
+    let (d0, d1) = if msg == WM_MOUSEHWHEEL {
+        (0, delta)
+    } else {
+        (delta, 0)
+    };
     let alt = unsafe { GetKeyState(0x12) } < 0; // VK_MENU
     let node = with_ui(|ui| ui.tree.hit(x, y)).unwrap_or(0);
     let mut e = Event::new(EV_POINTER, PTR_WHEEL);
@@ -706,7 +754,12 @@ impl Render for RootView {
             .size_full()
             .track_focus(&focus)
             .on_mouse_move(|ev: &MouseMoveEvent, w: &mut Window, _cx: &mut App| {
-                on_pointer_move(ev.position, ev.pressed_button == Some(MouseButton::Left), &ev.modifiers, w.scale_factor())
+                on_pointer_move(
+                    ev.position,
+                    ev.pressed_button == Some(MouseButton::Left),
+                    &ev.modifiers,
+                    w.scale_factor(),
+                )
             })
             .on_hover(|hovered: &bool, _w: &mut Window, _cx: &mut App| {
                 if !*hovered {
@@ -714,16 +767,36 @@ impl Render for RootView {
                 }
             })
             .on_key_down(|ev: &KeyDownEvent, _w: &mut Window, _cx: &mut App| on_key_down(ev))
-            .on_mouse_down(MouseButton::Left, |ev: &MouseDownEvent, w: &mut Window, _cx: &mut App| {
-                on_pointer(PTR_DOWN, ev.position, &ev.modifiers, ev.click_count, w.scale_factor())
-            })
-            .on_mouse_up(MouseButton::Left, |ev: &MouseUpEvent, w: &mut Window, _cx: &mut App| {
-                on_pointer(PTR_UP, ev.position, &ev.modifiers, ev.click_count, w.scale_factor())
-            })
+            .on_mouse_down(
+                MouseButton::Left,
+                |ev: &MouseDownEvent, w: &mut Window, _cx: &mut App| {
+                    on_pointer(
+                        PTR_DOWN,
+                        ev.position,
+                        &ev.modifiers,
+                        ev.click_count,
+                        w.scale_factor(),
+                    )
+                },
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                |ev: &MouseUpEvent, w: &mut Window, _cx: &mut App| {
+                    on_pointer(
+                        PTR_UP,
+                        ev.position,
+                        &ev.modifiers,
+                        ev.click_count,
+                        w.scale_factor(),
+                    )
+                },
+            )
             .child(
                 canvas(
                     |_bounds, _window, _cx| (),
-                    move |bounds, _, window, cx| paint_root(bounds, window, cx, &focus_paint, &view),
+                    move |bounds, _, window, cx| {
+                        paint_root(bounds, window, cx, &focus_paint, &view)
+                    },
                 )
                 .size_full(),
             )
@@ -736,7 +809,15 @@ impl Render for RootView {
 /// ascent below the line top. Emoji go through `paint_emoji`, everything else through `paint_glyph`.
 ///
 /// `line_offsets` (the Mac rule, G75b) gives every visual line's top below `origin` (snapped px, as reported); None advances by `line_height`.
-fn paint_tracked(wl: &gpui::WrappedLine, origin: gpui::Point<Pixels>, line_height: Pixels, track_dip: f32, color: u32, line_offsets: Option<&[Pixels]>, window: &mut Window) {
+fn paint_tracked(
+    wl: &gpui::WrappedLine,
+    origin: gpui::Point<Pixels>,
+    line_height: Pixels,
+    track_dip: f32,
+    color: u32,
+    line_offsets: Option<&[Pixels]>,
+    window: &mut Window,
+) {
     let layout = &wl.unwrapped_layout;
     let baseline_y = (line_height - layout.ascent - layout.descent) / 2. + layout.ascent;
     let c: gpui::Hsla = gpui::Rgba::from(gpui::rgba(color)).into();
@@ -751,7 +832,10 @@ fn paint_tracked(wl: &gpui::WrappedLine, origin: gpui::Point<Pixels>, line_heigh
         let mut prev_index: Option<usize> = None;
         for (run_ix, run) in layout.runs.iter().enumerate() {
             for (glyph_ix, g) in run.glyphs.iter().enumerate() {
-                if wraps.peek().map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix) {
+                if wraps
+                    .peek()
+                    .map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
+                {
                     wraps.next();
                     line_ix += 1;
                     line_top = match line_offsets.and_then(|o| o.get(line_ix)) {
@@ -769,7 +853,10 @@ fn paint_tracked(wl: &gpui::WrappedLine, origin: gpui::Point<Pixels>, line_heigh
                     }
                 }
                 prev_index = Some(g.index);
-                let o = point(origin.x + (g.position.x - line_start_x) + px(track_dip * ordinal as f32), line_top + baseline_y);
+                let o = point(
+                    origin.x + (g.position.x - line_start_x) + px(track_dip * ordinal as f32),
+                    line_top + baseline_y,
+                );
                 if g.is_emoji {
                     let _ = window.paint_emoji(o, run.font_id, g.id, layout.font_size);
                 } else {
@@ -790,12 +877,23 @@ struct ClipEntry {
 }
 
 /// Runs `f` under the clip. `hint` (the primitive's own bounds) skips cover rectangles it cannot touch.
-fn masked(window: &mut Window, clip: Option<Bounds<Pixels>>, cover: Option<&[Bounds<Pixels>]>, hint: Option<Bounds<Pixels>>, mut f: impl FnMut(&mut Window)) {
+fn masked(
+    window: &mut Window,
+    clip: Option<Bounds<Pixels>>,
+    cover: Option<&[Bounds<Pixels>]>,
+    hint: Option<Bounds<Pixels>>,
+    mut f: impl FnMut(&mut Window),
+) {
     match (clip, cover) {
         (Some(b), Some(rects)) => {
             for r in rects {
                 if hint.as_ref().map_or(true, |h| h.intersects(r)) {
-                    window.with_content_mask(Some(ContentMask { bounds: b.intersect(r) }), |w| f(w));
+                    window.with_content_mask(
+                        Some(ContentMask {
+                            bounds: b.intersect(r),
+                        }),
+                        |w| f(w),
+                    );
                 }
             }
         }
@@ -816,11 +914,13 @@ fn gpui_path(
     use lyon_tessellation::{LineCap, LineJoin};
     let tol = (0.1 * inv).max(0.005);
     let style = match stroke_w {
-        None => PathStyle::Fill(
-            FillOptions::default()
-                .with_tolerance(tol)
-                .with_fill_rule(if path.even_odd { FillRule::EvenOdd } else { FillRule::NonZero }),
-        ),
+        None => PathStyle::Fill(FillOptions::default().with_tolerance(tol).with_fill_rule(
+            if path.even_odd {
+                FillRule::EvenOdd
+            } else {
+                FillRule::NonZero
+            },
+        )),
         Some(w) => PathStyle::Stroke(
             StrokeOptions::default()
                 .with_tolerance(tol)
@@ -838,7 +938,12 @@ fn gpui_path(
                 }),
         ),
     };
-    let pt = |p: &[f32; 2]| point(origin.x + px((p[0] + tx.0) * inv), origin.y + px((p[1] + tx.1) * inv));
+    let pt = |p: &[f32; 2]| {
+        point(
+            origin.x + px((p[0] + tx.0) * inv),
+            origin.y + px((p[1] + tx.1) * inv),
+        )
+    };
     let mut b = PathBuilder::fill().with_style(style);
     for s in &path.segs {
         match s {
@@ -870,7 +975,9 @@ fn paint_tree(
 ) {
     let inv = 1.0 / scale;
     for id in tree.order.iter() {
-        let Some(node) = tree.nodes.get(id) else { continue };
+        let Some(node) = tree.nodes.get(id) else {
+            continue;
+        };
         let mut clips: Vec<ClipEntry> = Vec::new();
         let mut tx = (0.0f32, 0.0f32);
         let mut tx_stack: Vec<(f32, f32)> = Vec::new();
@@ -879,9 +986,18 @@ fn paint_tree(
             let cover = clips.last().and_then(|e| e.cover.clone());
             let cover = cover.as_deref().map(|v| v.as_slice());
             match p {
-                Prim::Rect { r, color, border_color, border_w, radius } => {
+                Prim::Rect {
+                    r,
+                    color,
+                    border_color,
+                    border_w,
+                    radius,
+                } => {
                     let b = Bounds::new(
-                        point(origin.x + px((r[0] + tx.0) * inv), origin.y + px((r[1] + tx.1) * inv)),
+                        point(
+                            origin.x + px((r[0] + tx.0) * inv),
+                            origin.y + px((r[1] + tx.1) * inv),
+                        ),
                         size(px(r[2] * inv), px(r[3] * inv)),
                     );
                     if !visible(&b, &view, clip.as_ref()) {
@@ -892,7 +1008,9 @@ fn paint_tree(
                         q = q.corner_radii(px(radius * inv));
                     }
                     if *border_w > 0.0 {
-                        q = q.border_widths(px(border_w * inv)).border_color(rgba(*border_color));
+                        q = q
+                            .border_widths(px(border_w * inv))
+                            .border_color(rgba(*border_color));
                     }
                     masked(window, clip, cover, Some(b), |w| w.paint_quad(q.clone()));
                 }
@@ -900,8 +1018,14 @@ fn paint_tree(
                     // The whole run (every paragraph), padded by 2 DIP for glyph overhang.
                     let pad = 2.0 * scale;
                     let rb = Bounds::new(
-                        point(origin.x + px((*x + tx.0 - pad) * inv), origin.y + px((*y + tx.1 - pad) * inv)),
-                        size(px((run.width + 2.0 * pad) * inv), px((run.height + 2.0 * pad) * inv)),
+                        point(
+                            origin.x + px((*x + tx.0 - pad) * inv),
+                            origin.y + px((*y + tx.1 - pad) * inv),
+                        ),
+                        size(
+                            px((run.width + 2.0 * pad) * inv),
+                            px((run.height + 2.0 * pad) * inv),
+                        ),
                     );
                     if !visible(&rb, &view, clip.as_ref()) {
                         continue;
@@ -913,7 +1037,17 @@ fn paint_tree(
                     for (wl, top) in run.wrapped.iter() {
                         let n_vis = wl.wrap_boundaries.len() + 1;
                         let offs: Option<Vec<Pixels>> = if run.ext.mac_lines {
-                            Some(crate::text::paragraph_line_offsets(&tops, line_base, n_vis, run.line_height_dip * run.scale).into_iter().map(|d| px(d * inv)).collect())
+                            Some(
+                                crate::text::paragraph_line_offsets(
+                                    &tops,
+                                    line_base,
+                                    n_vis,
+                                    run.line_height_dip * run.scale,
+                                )
+                                .into_iter()
+                                .map(|d| px(d * inv))
+                                .collect(),
+                            )
                         } else {
                             None
                         };
@@ -925,7 +1059,17 @@ fn paint_tree(
                         if run.ext.track_dip != 0.0 || offs.is_some() {
                             // Rev 0.8 tracking: shape with gpui, paint every glyph at its layout position plus the tracking
                             // (G14: Window::paint_glyph is public). Tracking 0 keeps the unchanged path above.
-                            masked(window, clip, cover, Some(rb), |w| paint_tracked(wl, o, lh, run.ext.track_dip * run.gpui_ratio, run.ext.color, offs.as_deref(), w));
+                            masked(window, clip, cover, Some(rb), |w| {
+                                paint_tracked(
+                                    wl,
+                                    o,
+                                    lh,
+                                    run.ext.track_dip * run.gpui_ratio,
+                                    run.ext.color,
+                                    offs.as_deref(),
+                                    w,
+                                )
+                            });
                         } else {
                             masked(window, clip, cover, Some(rb), |w| {
                                 let _ = wl.paint(o, lh, TextAlign::Left, None, w, cx);
@@ -936,7 +1080,10 @@ fn paint_tree(
                 Prim::Image { r, radius, img } => {
                     if r[2] > 0.0 && r[3] > 0.0 {
                         let b = Bounds::new(
-                            point(origin.x + px((r[0] + tx.0) * inv), origin.y + px((r[1] + tx.1) * inv)),
+                            point(
+                                origin.x + px((r[0] + tx.0) * inv),
+                                origin.y + px((r[1] + tx.1) * inv),
+                            ),
                             size(px(r[2] * inv), px(r[3] * inv)),
                         );
                         if !visible(&b, &view, clip.as_ref()) {
@@ -952,17 +1099,25 @@ fn paint_tree(
                 Prim::Underline { r, color } => {
                     // SWR_PRIM_UNDERLINE (rev 0.5): solid bar, painted as a quad in v0.
                     let b = Bounds::new(
-                        point(origin.x + px((r[0] + tx.0) * inv), origin.y + px((r[1] + tx.1) * inv)),
+                        point(
+                            origin.x + px((r[0] + tx.0) * inv),
+                            origin.y + px((r[1] + tx.1) * inv),
+                        ),
                         size(px(r[2] * inv), px(r[3] * inv)),
                     );
                     if !visible(&b, &view, clip.as_ref()) {
                         continue;
                     }
-                    masked(window, clip, cover, Some(b), |w| w.paint_quad(fill(b, rgba(*color))));
+                    masked(window, clip, cover, Some(b), |w| {
+                        w.paint_quad(fill(b, rgba(*color)))
+                    });
                 }
                 Prim::ClipPush(r) => {
                     let mut b = Bounds::new(
-                        point(origin.x + px((r[0] + tx.0) * inv), origin.y + px((r[1] + tx.1) * inv)),
+                        point(
+                            origin.x + px((r[0] + tx.0) * inv),
+                            origin.y + px((r[1] + tx.1) * inv),
+                        ),
                         size(px(r[2] * inv), px(r[3] * inv)),
                     );
                     let mut cover_below = None;
@@ -970,12 +1125,18 @@ fn paint_tree(
                         b = b.intersect(&prev.b);
                         cover_below = prev.cover.clone();
                     }
-                    clips.push(ClipEntry { b, cover: cover_below });
+                    clips.push(ClipEntry {
+                        b,
+                        cover: cover_below,
+                    });
                 }
                 Prim::ClipPath { r, path } => {
                     // Rev 0.12 path clip: row bands of the path inside the clip rect (and the clip below), in window dips.
                     let mut b = Bounds::new(
-                        point(origin.x + px((r[0] + tx.0) * inv), origin.y + px((r[1] + tx.1) * inv)),
+                        point(
+                            origin.x + px((r[0] + tx.0) * inv),
+                            origin.y + px((r[1] + tx.1) * inv),
+                        ),
                         size(px(r[2] * inv), px(r[3] * inv)),
                     );
                     let mut below = None;
@@ -988,7 +1149,10 @@ fn paint_tree(
                     let mut rects: Vec<Bounds<Pixels>> = Vec::new();
                     for q in path.cover_rects(region, 1.0) {
                         let rb = Bounds::new(
-                            point(origin.x + px((q[0] + tx.0) * inv), origin.y + px((q[1] + tx.1) * inv)),
+                            point(
+                                origin.x + px((q[0] + tx.0) * inv),
+                                origin.y + px((q[1] + tx.1) * inv),
+                            ),
                             size(px(q[2] * inv), px(q[3] * inv)),
                         );
                         if !rb.intersects(&b) {
@@ -1005,13 +1169,27 @@ fn paint_tree(
                             }
                         }
                     }
-                    clips.push(ClipEntry { b, cover: Some(Arc::new(rects)) });
+                    clips.push(ClipEntry {
+                        b,
+                        cover: Some(Arc::new(rects)),
+                    });
                 }
-                Prim::Path { path, fill: fill_c, stroke, stroke_w } => {
+                Prim::Path {
+                    path,
+                    fill: fill_c,
+                    stroke,
+                    stroke_w,
+                } => {
                     let pad = *stroke_w * 0.5 * path.miter.max(1.5);
                     let hull = Bounds::new(
-                        point(origin.x + px((path.bounds[0] + tx.0 - pad) * inv), origin.y + px((path.bounds[1] + tx.1 - pad) * inv)),
-                        size(px((path.bounds[2] + 2.0 * pad) * inv), px((path.bounds[3] + 2.0 * pad) * inv)),
+                        point(
+                            origin.x + px((path.bounds[0] + tx.0 - pad) * inv),
+                            origin.y + px((path.bounds[1] + tx.1 - pad) * inv),
+                        ),
+                        size(
+                            px((path.bounds[2] + 2.0 * pad) * inv),
+                            px((path.bounds[3] + 2.0 * pad) * inv),
+                        ),
                     );
                     if !visible(&hull, &view, clip.as_ref()) {
                         continue;
@@ -1021,13 +1199,17 @@ fn paint_tree(
                     if fill_c & 0xFF != 0 {
                         if let Some(gp) = gpui_path(path, origin, tx, inv, None) {
                             let col = rgba(*fill_c);
-                            masked(window, clip, cover, Some(hull), |w| w.paint_path(gp.clone(), col));
+                            masked(window, clip, cover, Some(hull), |w| {
+                                w.paint_path(gp.clone(), col)
+                            });
                         }
                     }
                     if *stroke_w > 0.0 && stroke & 0xFF != 0 {
                         if let Some(gp) = gpui_path(path, origin, tx, inv, Some(*stroke_w)) {
                             let col = rgba(*stroke);
-                            masked(window, clip, cover, Some(hull), |w| w.paint_path(gp.clone(), col));
+                            masked(window, clip, cover, Some(hull), |w| {
+                                w.paint_path(gp.clone(), col)
+                            });
                         }
                     }
                 }
@@ -1154,7 +1336,10 @@ fn with_ime<R>(f: impl FnOnce(&Host, u64, u64) -> R) -> Option<R> {
 }
 
 fn r16(r: &Range<usize>) -> Utf16Range {
-    Utf16Range { start: r.start as u32, end: r.end as u32 }
+    Utf16Range {
+        start: r.start as u32,
+        end: r.end as u32,
+    }
 }
 
 fn ime_notice(action: u32) {
@@ -1179,7 +1364,16 @@ impl EntityInputHandler for RootView {
             let mut buf = vec![0u16; 4096];
             let mut len = 0u32;
             let mut adj = Utf16Range::default();
-            let rc = f(h.ctx_ptr(), win, node, r16(&range), buf.as_mut_ptr(), buf.len() as u32, &mut len, &mut adj);
+            let rc = f(
+                h.ctx_ptr(),
+                win,
+                node,
+                r16(&range),
+                buf.as_mut_ptr(),
+                buf.len() as u32,
+                &mut len,
+                &mut adj,
+            );
             if rc != SWR_OK {
                 return None;
             }
@@ -1209,7 +1403,11 @@ impl EntityInputHandler for RootView {
         })?
     }
 
-    fn marked_text_range(&self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<Range<usize>> {
+    fn marked_text_range(
+        &self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<Range<usize>> {
         with_ime(|h, win, node| {
             let f = h.ime_get_marked?;
             let mut r = Utf16Range::default();
@@ -1242,7 +1440,9 @@ impl EntityInputHandler for RootView {
         let ok = with_ime(|h, win, node| {
             let Some(f) = h.ime_replace else { return false };
             let r = range.as_ref().map(r16);
-            let rp = r.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
+            let rp = r
+                .as_ref()
+                .map_or(std::ptr::null(), |x| x as *const Utf16Range);
             f(h.ctx_ptr(), win, node, rp, u.as_ptr(), u.len() as u32) == SWR_OK
         });
         if ok == Some(true) {
@@ -1260,11 +1460,17 @@ impl EntityInputHandler for RootView {
     ) {
         let u: Vec<u16> = new_text.encode_utf16().collect();
         let ok = with_ime(|h, win, node| {
-            let Some(f) = h.ime_replace_and_mark else { return false };
+            let Some(f) = h.ime_replace_and_mark else {
+                return false;
+            };
             let r = range.as_ref().map(r16);
-            let rp = r.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
+            let rp = r
+                .as_ref()
+                .map_or(std::ptr::null(), |x| x as *const Utf16Range);
             let s = new_selected.as_ref().map(r16);
-            let sp = s.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
+            let sp = s
+                .as_ref()
+                .map_or(std::ptr::null(), |x| x as *const Utf16Range);
             f(h.ctx_ptr(), win, node, rp, u.as_ptr(), u.len() as u32, sp) == SWR_OK
         });
         if ok == Some(true) {
@@ -1342,7 +1548,16 @@ pub(crate) fn tsf_host_text(start: u32, end: u32) -> Option<(Vec<u16>, u32, u32)
             let mut buf = vec![0u16; cap];
             let mut len = 0u32;
             let mut adj = Utf16Range::default();
-            let rc = f(h.ctx_ptr(), win, node, Utf16Range { start, end }, buf.as_mut_ptr(), buf.len() as u32, &mut len, &mut adj);
+            let rc = f(
+                h.ctx_ptr(),
+                win,
+                node,
+                Utf16Range { start, end },
+                buf.as_mut_ptr(),
+                buf.len() as u32,
+                &mut len,
+                &mut adj,
+            );
             if rc != SWR_OK {
                 return None;
             }
@@ -1363,7 +1578,9 @@ pub(crate) fn tsf_host_replace(range: Option<(u32, u32)>, text: &[u16]) -> bool 
     let ok = with_ime(|h, win, node| {
         let Some(f) = h.ime_replace else { return false };
         let r = range.map(|(s, e)| Utf16Range { start: s, end: e });
-        let rp = r.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
+        let rp = r
+            .as_ref()
+            .map_or(std::ptr::null(), |x| x as *const Utf16Range);
         f(h.ctx_ptr(), win, node, rp, text.as_ptr(), text.len() as u32) == SWR_OK
     });
     if ok == Some(true) {
@@ -1375,14 +1592,32 @@ pub(crate) fn tsf_host_replace(range: Option<(u32, u32)>, text: &[u16]) -> bool 
 }
 
 /// `sel` is relative to the start of `text` (same convention as the GPUI path).
-pub(crate) fn tsf_host_replace_and_mark(range: Option<(u32, u32)>, text: &[u16], sel: Option<(u32, u32)>) -> bool {
+pub(crate) fn tsf_host_replace_and_mark(
+    range: Option<(u32, u32)>,
+    text: &[u16],
+    sel: Option<(u32, u32)>,
+) -> bool {
     let ok = with_ime(|h, win, node| {
-        let Some(f) = h.ime_replace_and_mark else { return false };
+        let Some(f) = h.ime_replace_and_mark else {
+            return false;
+        };
         let r = range.map(|(s, e)| Utf16Range { start: s, end: e });
-        let rp = r.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
+        let rp = r
+            .as_ref()
+            .map_or(std::ptr::null(), |x| x as *const Utf16Range);
         let s = sel.map(|(s, e)| Utf16Range { start: s, end: e });
-        let sp = s.as_ref().map_or(std::ptr::null(), |x| x as *const Utf16Range);
-        f(h.ctx_ptr(), win, node, rp, text.as_ptr(), text.len() as u32, sp) == SWR_OK
+        let sp = s
+            .as_ref()
+            .map_or(std::ptr::null(), |x| x as *const Utf16Range);
+        f(
+            h.ctx_ptr(),
+            win,
+            node,
+            rp,
+            text.as_ptr(),
+            text.len() as u32,
+            sp,
+        ) == SWR_OK
     });
     if ok == Some(true) {
         ime_notice(IME_MARK);
@@ -1411,21 +1646,40 @@ pub(crate) fn tsf_host_bounds(start: u32, end: u32) -> Option<Rect> {
     with_ime(|h, win, node| {
         let f = h.ime_caret_bounds?;
         let mut a = Rect::default();
-        if f(h.ctx_ptr(), win, node, Utf16Range { start, end: start }, &mut a) != SWR_OK {
+        if f(
+            h.ctx_ptr(),
+            win,
+            node,
+            Utf16Range { start, end: start },
+            &mut a,
+        ) != SWR_OK
+        {
             return None;
         }
         if end <= start {
             return Some(a);
         }
         let mut b = Rect::default();
-        if f(h.ctx_ptr(), win, node, Utf16Range { start: end, end }, &mut b) != SWR_OK {
+        if f(
+            h.ctx_ptr(),
+            win,
+            node,
+            Utf16Range { start: end, end },
+            &mut b,
+        ) != SWR_OK
+        {
             return Some(a);
         }
         let l = a.x.min(b.x);
         let t = a.y.min(b.y);
         let r = (a.x + a.w).max(b.x + b.w);
         let bt = (a.y + a.h).max(b.y + b.h);
-        Some(Rect { x: l, y: t, w: r - l, h: bt - t })
+        Some(Rect {
+            x: l,
+            y: t,
+            w: r - l,
+            h: bt - t,
+        })
     })
     .flatten()
 }
@@ -1448,7 +1702,6 @@ pub(crate) fn tsf_caret_place() {
 pub(crate) fn tsf_caret_destroy() {
     sys_caret_destroy();
 }
-
 
 // ------------------------------------------------ #45 step 3: own candidate popup (UI-less TSF mode)
 // Only reachable with SWIFTRIGHT_IME_TSF=1 and SWIFTRIGHT_IME_UILESS=1 (tsf::uiless()); every entry returns at once otherwise.
@@ -1523,19 +1776,30 @@ fn cand_anchor(hwnd: *mut c_void) -> Option<crate::cand::Rect> {
     let mut o = [0i32, 0];
     unsafe { ClientToScreen(hwnd, &mut o) };
     let (l, t) = (o[0] + r.x as i32, o[1] + r.y as i32);
-    Some(crate::cand::Rect { left: l, top: t, right: l + (r.w as i32).max(1), bottom: t + (r.h as i32).max(1) })
+    Some(crate::cand::Rect {
+        left: l,
+        top: t,
+        right: l + (r.w as i32).max(1),
+        bottom: t + (r.h as i32).max(1),
+    })
 }
 
 /// Shows, moves or hides the popup from the latest candidate list state (UI thread; WM_SWR_CAND handler).
 pub(crate) fn cand_refresh() {
     use windows::Win32::Foundation::{HWND as WinHwnd, RECT as WinRect};
-    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     if !tsf::uiless() {
         return;
     }
     let hwnd = MAIN_HWND.load(SeqCst) as *mut c_void;
-    let st = if tsf::associated() && tsf::cand_open() && !tsf::cand_ignored() { tsf::cand_state() } else { None };
+    let st = if tsf::associated() && tsf::cand_open() && !tsf::cand_ignored() {
+        tsf::cand_state()
+    } else {
+        None
+    };
     let Some(st) = st.filter(|s| s.rows() > 0) else {
         cand_hide();
         return;
@@ -1544,15 +1808,35 @@ pub(crate) fn cand_refresh() {
         return;
     }
     // No anchor now (host busy / no field): leave the popup as it is; the next layout or list event refreshes it.
-    let Some(anchor) = cand_anchor(hwnd) else { return };
-    let rc = WinRect { left: anchor.left, top: anchor.top, right: anchor.right, bottom: anchor.bottom };
+    let Some(anchor) = cand_anchor(hwnd) else {
+        return;
+    };
+    let rc = WinRect {
+        left: anchor.left,
+        top: anchor.top,
+        right: anchor.right,
+        bottom: anchor.bottom,
+    };
     let (work, scale) = unsafe {
         let mon = MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mut mi = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
         let w = if GetMonitorInfoW(mon, &mut mi).as_bool() {
-            crate::cand::Rect { left: mi.rcWork.left, top: mi.rcWork.top, right: mi.rcWork.right, bottom: mi.rcWork.bottom }
+            crate::cand::Rect {
+                left: mi.rcWork.left,
+                top: mi.rcWork.top,
+                right: mi.rcWork.right,
+                bottom: mi.rcWork.bottom,
+            }
         } else {
-            crate::cand::Rect { left: anchor.left - 4000, top: anchor.top - 4000, right: anchor.left + 4000, bottom: anchor.top + 4000 }
+            crate::cand::Rect {
+                left: anchor.left - 4000,
+                top: anchor.top - 4000,
+                right: anchor.left + 4000,
+                bottom: anchor.top + 4000,
+            }
         };
         let (mut dx, mut dy) = (96u32, 96u32);
         let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
@@ -1569,7 +1853,9 @@ pub(crate) fn cand_refresh() {
     CAND_SIDE.with(|c| c.set(Some(side)));
     let theme = crate::cand_popup::system_theme();
     let shown = POPUP.with(|p| {
-        let Ok(mut b) = p.try_borrow_mut() else { return false };
+        let Ok(mut b) = p.try_borrow_mut() else {
+            return false;
+        };
         let pp = b.get_or_insert_with(|| crate::cand_popup::CandPopup::new(WinHwnd(hwnd)));
         pp.show(&model, rect.left, rect.top, scale, &theme);
         true
@@ -1578,7 +1864,10 @@ pub(crate) fn cand_refresh() {
         // Row rectangles in window-client px: the popup rect is in screen px, the client origin is `o`.
         let mut o = [0i32, 0];
         unsafe { ClientToScreen(hwnd, &mut o) };
-        let (rh, py) = (crate::cand_popup::row_height(scale), crate::cand_popup::padding_y(scale));
+        let (rh, py) = (
+            crate::cand_popup::row_height(scale),
+            crate::cand_popup::padding_y(scale),
+        );
         let rows: Vec<[f32; 4]> = (0..model.rows.len())
             .map(|i| {
                 [
@@ -1589,7 +1878,10 @@ pub(crate) fn cand_refresh() {
                 ]
             })
             .collect();
-        cand_ax_set(Some(crate::ax::AxCand { state: st.clone(), rows }));
+        cand_ax_set(Some(crate::ax::AxCand {
+            state: st.clone(),
+            rows,
+        }));
         CAND_SHOWN.with(|c| c.set(true));
         eprintln!(
             "[swiftright-render] tsf_cand show rect={},{},{},{} side={side:?} sel={} page={} rows={} row_h={} qpc={}",
@@ -1612,9 +1904,18 @@ pub(crate) fn cand_refresh() {
 // list from the candidate form it last read, so we re-assert it (CFS_EXCLUDE around the composition start,
 // client physical px) after every composition update and candidate notification.
 #[repr(C)]
-struct CompositionForm { style: u32, pt: [i32; 2], rc: [i32; 4] }
+struct CompositionForm {
+    style: u32,
+    pt: [i32; 2],
+    rc: [i32; 4],
+}
 #[repr(C)]
-struct CandidateForm { index: u32, style: u32, pt: [i32; 2], rc: [i32; 4] }
+struct CandidateForm {
+    index: u32,
+    style: u32,
+    pt: [i32; 2],
+    rc: [i32; 4],
+}
 #[link(name = "imm32")]
 extern "system" {
     fn ImmGetContext(hwnd: *mut c_void) -> *mut c_void;
@@ -1640,14 +1941,20 @@ extern "system" {
     fn ShowCaret(hwnd: *mut c_void) -> i32;
     fn DestroyCaret() -> i32;
     fn NotifyWinEvent(event: u32, hwnd: *mut c_void, id_object: i32, id_child: i32);
-    }
+}
 #[link(name = "kernel32")]
 extern "system" {
     fn GetCurrentThreadId() -> u32;
 }
 #[link(name = "gdi32")]
 extern "system" {
-    fn CreateBitmap(w: i32, h: i32, planes: u32, bits_per_pel: u32, bits: *const c_void) -> *mut c_void;
+    fn CreateBitmap(
+        w: i32,
+        h: i32,
+        planes: u32,
+        bits_per_pel: u32,
+        bits: *const c_void,
+    ) -> *mut c_void;
     fn DeleteObject(obj: *mut c_void) -> i32;
 }
 #[link(name = "comctl32")]
@@ -1681,13 +1988,27 @@ fn ime_caret_rect(_hwnd: *mut c_void) -> Option<Rect> {
         let mut mr = Utf16Range::default();
         let mut has = 0i32;
         let range = match (h.ime_get_marked, h.ime_get_selection) {
-            (Some(fm), _) if fm(h.ctx_ptr(), win, node, &mut mr, &mut has) == SWR_OK && has != 0 => mr,
+            (Some(fm), _)
+                if fm(h.ctx_ptr(), win, node, &mut mr, &mut has) == SWR_OK && has != 0 =>
+            {
+                mr
+            }
             (_, Some(fs)) if fs(h.ctx_ptr(), win, node, &mut sel) == SWR_OK => sel.range,
             _ => return None,
         };
         let f = h.ime_caret_bounds?;
         let mut out = Rect::default();
-        if f(h.ctx_ptr(), win, node, Utf16Range { start: range.start, end: range.start }, &mut out) != SWR_OK {
+        if f(
+            h.ctx_ptr(),
+            win,
+            node,
+            Utf16Range {
+                start: range.start,
+                end: range.start,
+            },
+            &mut out,
+        ) != SWR_OK
+        {
             return None;
         }
         Some(out)
@@ -1695,7 +2016,11 @@ fn ime_caret_rect(_hwnd: *mut c_void) -> Option<Rect> {
     .flatten()
 }
 
-struct WinScan { pid: u32, ime: *mut c_void, out: Vec<String> }
+struct WinScan {
+    pid: u32,
+    ime: *mut c_void,
+    out: Vec<String>,
+}
 
 unsafe extern "system" fn scan_windows(h: *mut c_void, l: isize) -> i32 {
     let sc = &mut *(l as *mut WinScan);
@@ -1712,7 +2037,8 @@ unsafe extern "system" fn scan_windows(h: *mut c_void, l: isize) -> i32 {
         let mut r = [0i32; 4];
         GetWindowRect(h, &mut r);
         if sc.out.len() < 24 {
-            sc.out.push(format!("{cls}@{},{},{},{}", r[0], r[1], r[2], r[3]));
+            sc.out
+                .push(format!("{cls}@{},{},{},{}", r[0], r[1], r[2], r[3]));
         }
     }
     1
@@ -1721,18 +2047,37 @@ unsafe extern "system" fn scan_windows(h: *mut c_void, l: isize) -> i32 {
 /// Evidence line for IMN_OPENCANDIDATE / IMN_CHANGECANDIDATE: the candidate form the IME holds, the visible IME / our windows, our caret.
 pub(crate) fn log_candidate_ui(hwnd: *mut c_void, event: &str) {
     unsafe {
-        let mut form = CandidateForm { index: 0, style: 0, pt: [0, 0], rc: [0; 4] };
+        let mut form = CandidateForm {
+            index: 0,
+            style: 0,
+            pt: [0, 0],
+            rc: [0; 4],
+        };
         let himc = ImmGetContext(hwnd);
-        let got = if himc.is_null() { 0 } else { ImmGetCandidateWindow(himc, 0, &mut form) };
+        let got = if himc.is_null() {
+            0
+        } else {
+            ImmGetCandidateWindow(himc, 0, &mut form)
+        };
         if !himc.is_null() {
             ImmReleaseContext(hwnd, himc);
         }
-        let mut sc = WinScan { pid: GetCurrentProcessId(), ime: ImmGetDefaultIMEWnd(hwnd), out: Vec::new() };
+        let mut sc = WinScan {
+            pid: GetCurrentProcessId(),
+            ime: ImmGetDefaultIMEWnd(hwnd),
+            out: Vec::new(),
+        };
         EnumWindows(scan_windows, &mut sc as *mut WinScan as isize);
         let mut o = [0i32, 0];
         ClientToScreen(hwnd, &mut o);
         let caret = match ime_caret_rect(hwnd) {
-            Some(r) => format!("{},{},{},{}", o[0] + r.x as i32, o[1] + r.y as i32, r.w as i32, r.h as i32),
+            Some(r) => format!(
+                "{},{},{},{}",
+                o[0] + r.x as i32,
+                o[1] + r.y as i32,
+                r.w as i32,
+                r.h as i32
+            ),
             None => "none".to_string(),
         };
         eprintln!(
@@ -1742,7 +2087,12 @@ pub(crate) fn log_candidate_ui(hwnd: *mut c_void, event: &str) {
     }
 }
 
-static IME_LAST_RECT: [AtomicI32; 4] = [AtomicI32::new(i32::MIN), AtomicI32::new(0), AtomicI32::new(0), AtomicI32::new(0)];
+static IME_LAST_RECT: [AtomicI32; 4] = [
+    AtomicI32::new(i32::MIN),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+];
 
 fn ime_remember(x: i32, y: i32, w: i32, h: i32) {
     for (a, v) in IME_LAST_RECT.iter().zip([x, y, w, h]) {
@@ -1756,7 +2106,11 @@ fn ime_remember(x: i32, y: i32, w: i32, h: i32) {
 fn ime_replace_on_layout(hwnd: *mut c_void) {
     // #33 Stage 2 / #45 (opt-in SWIFTRIGHT_IME_TSF=1): the TSF text store follows the focused composing field.
     if tsf::enabled() && !hwnd.is_null() {
-        let node = if LIVE_WINDOW.load(SeqCst) == 0 { 0 } else { IME_NODE.load(SeqCst) };
+        let node = if LIVE_WINDOW.load(SeqCst) == 0 {
+            0
+        } else {
+            IME_NODE.load(SeqCst)
+        };
         tsf::sync(hwnd, node);
     }
     if IME_NODE.load(SeqCst) == 0 || hwnd.is_null() {
@@ -1781,8 +2135,15 @@ fn ime_replace_on_layout(hwnd: *mut c_void) {
         ime_remember(i32::MIN, 0, 0, 0);
         return;
     }
-    let Some(r) = ime_caret_rect(hwnd) else { return };
-    let new = (r.x as i32, r.y as i32, (r.w as i32).max(1), (r.h as i32).max(1));
+    let Some(r) = ime_caret_rect(hwnd) else {
+        return;
+    };
+    let new = (
+        r.x as i32,
+        r.y as i32,
+        (r.w as i32).max(1),
+        (r.h as i32).max(1),
+    );
     let old = (
         IME_LAST_RECT[0].load(SeqCst),
         IME_LAST_RECT[1].load(SeqCst),
@@ -1793,8 +2154,15 @@ fn ime_replace_on_layout(hwnd: *mut c_void) {
         return;
     }
     if old.0 != i32::MIN {
-        eprintln!("[swiftright-render] ime_replace reason=layout old={},{},{},{} new={},{},{},{}", old.0, old.1, old.2, old.3, new.0, new.1, new.2, new.3);
-        eprintln!("[swiftright-render] ime_replace_timing qpc={} tid={}", qpc_now(), unsafe { GetCurrentThreadId() });
+        eprintln!(
+            "[swiftright-render] ime_replace reason=layout old={},{},{},{} new={},{},{},{}",
+            old.0, old.1, old.2, old.3, new.0, new.1, new.2, new.3
+        );
+        eprintln!(
+            "[swiftright-render] ime_replace_timing qpc={} tid={}",
+            qpc_now(),
+            unsafe { GetCurrentThreadId() }
+        );
         place_ime_windows(hwnd);
         tsf::layout_changed();
         tsf::post_cand_refresh(hwnd); // #45: UI-less popup follows the layout (no-op unless SWIFTRIGHT_IME_UILESS=1)
@@ -1819,7 +2187,8 @@ fn sys_caret_enabled() -> bool {
 /// #45: the caret is moved from a posted message, outside paint (measured 22 Oct: SetCaretPos/NotifyWinEvent made inside the paint path reached no WinEvent
 /// client, while the same calls during typing did). The latest position wins.
 pub const WM_SWR_CARET: u32 = 0x8000 + 0x5A4;
-static SYS_CARET_PENDING: [AtomicI32; 3] = [AtomicI32::new(0), AtomicI32::new(0), AtomicI32::new(0)];
+static SYS_CARET_PENDING: [AtomicI32; 3] =
+    [AtomicI32::new(0), AtomicI32::new(0), AtomicI32::new(0)];
 
 fn sys_caret_place(hwnd: *mut c_void, x: i32, y: i32, h: i32) {
     if !sys_caret_enabled() {
@@ -1832,7 +2201,11 @@ fn sys_caret_place(hwnd: *mut c_void, x: i32, y: i32, h: i32) {
 }
 
 fn sys_caret_apply(hwnd: *mut c_void) {
-    let (x, y, h) = (SYS_CARET_PENDING[0].load(SeqCst), SYS_CARET_PENDING[1].load(SeqCst), SYS_CARET_PENDING[2].load(SeqCst));
+    let (x, y, h) = (
+        SYS_CARET_PENDING[0].load(SeqCst),
+        SYS_CARET_PENDING[1].load(SeqCst),
+        SYS_CARET_PENDING[2].load(SeqCst),
+    );
     unsafe {
         if SYS_CARET.load(SeqCst) == 0 || SYS_CARET_HEIGHT.load(SeqCst) != h {
             if SYS_CARET.load(SeqCst) != 0 {
@@ -1857,7 +2230,7 @@ fn sys_caret_apply(hwnd: *mut c_void) {
         if SYS_CARET.load(SeqCst) != 0 {
             let rc = SetCaretPos(x, y);
             NotifyWinEvent(0x800B, hwnd, -8, 0); // EVENT_OBJECT_LOCATIONCHANGE, OBJID_CARET, CHILDID_SELF
-            // qpc = raw QueryPerformanceCounter ticks, comparable with the harness event log (#45); tid = calling thread, win_tid = the window's thread
+                                                 // qpc = raw QueryPerformanceCounter ticks, comparable with the harness event log (#45); tid = calling thread, win_tid = the window's thread
             let mut pid = 0u32;
             let win_tid = GetWindowThreadProcessId(hwnd, &mut pid);
             eprintln!("[swiftright-render] ime_sys_caret pos={x},{y} h={h} set_rc={rc} qpc={} tid={} win_tid={win_tid}", qpc_now(), GetCurrentThreadId());
@@ -1881,7 +2254,12 @@ fn sys_caret_destroy() {
 fn place_ime_windows(hwnd: *mut c_void) {
     let r = ime_caret_rect(hwnd);
     let Some(r) = r else { return };
-    let (x, y, w, h) = (r.x as i32, r.y as i32, (r.w as i32).max(1), (r.h as i32).max(1));
+    let (x, y, w, h) = (
+        r.x as i32,
+        r.y as i32,
+        (r.w as i32).max(1),
+        (r.h as i32).max(1),
+    );
     ime_remember(x, y, w, h);
     sys_caret_place(hwnd, x, y, h);
     // #33 Stage 2: while the TSF store owns input, the IME reads positions through GetTextExt; setting IMM composition or candidate
@@ -1894,15 +2272,31 @@ fn place_ime_windows(hwnd: *mut c_void) {
         if himc.is_null() {
             return;
         }
-        let cf = CompositionForm { style: 0x0002, pt: [x, y], rc: [x, y, x + w, y + h] }; // CFS_POINT
-        let cand = CandidateForm { index: 0, style: 0x0080, pt: [x, y + h], rc: [x, y, x + w, y + h] }; // CFS_EXCLUDE
+        let cf = CompositionForm {
+            style: 0x0002,
+            pt: [x, y],
+            rc: [x, y, x + w, y + h],
+        }; // CFS_POINT
+        let cand = CandidateForm {
+            index: 0,
+            style: 0x0080,
+            pt: [x, y + h],
+            rc: [x, y, x + w, y + h],
+        }; // CFS_EXCLUDE
         ImmSetCompositionWindow(himc, &cf);
         ImmSetCandidateWindow(himc, &cand);
         ImmReleaseContext(hwnd, himc);
     }
 }
 
-unsafe extern "system" fn ime_subclass_proc(hwnd: *mut c_void, msg: u32, w: usize, l: isize, _id: usize, _data: usize) -> isize {
+unsafe extern "system" fn ime_subclass_proc(
+    hwnd: *mut c_void,
+    msg: u32,
+    w: usize,
+    l: isize,
+    _id: usize,
+    _data: usize,
+) -> isize {
     // Paint pacing (pace.rs): GPUI's vblank WM_PAINT is swallowed; the paced WM_SWR_PAINT paints at a fixed phase of the period.
     if msg == WM_PAINT {
         if pace::defer_paint(hwnd) {
@@ -1961,11 +2355,19 @@ unsafe extern "system" fn ime_subclass_proc(hwnd: *mut c_void, msg: u32, w: usiz
     }
     // Rev 0.11 (issue #31): a host that asked for SWR_PTR_WHEEL gets the wheel and GPUI does not also handle it. Any other host
     // (flags without RUN_POINTER_WHEEL) leaves the message to GPUI exactly as before.
-    if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) && POINTER_WHEEL.load(SeqCst) && on_wheel(hwnd, msg, w, l) {
+    if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL)
+        && POINTER_WHEEL.load(SeqCst)
+        && on_wheel(hwnd, msg, w, l)
+    {
         return 0;
     }
     // #33 Stage 2: while the TSF store owns input, IMM composition messages must not reach GPUI (it would insert the text a second time).
-    if tsf::associated() && matches!(msg, WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION | WM_IME_COMPOSITION) {
+    if tsf::associated()
+        && matches!(
+            msg,
+            WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION | WM_IME_COMPOSITION
+        )
+    {
         if IME_MSG_LOGS.fetch_add(1, SeqCst) < 400 {
             eprintln!("[swiftright-render] tsf_imm_msg_dropped msg=0x{msg:04X}");
         }
@@ -1978,16 +2380,26 @@ unsafe extern "system" fn ime_subclass_proc(hwnd: *mut c_void, msg: u32, w: usiz
         on_pointer_left();
     }
     match msg {
-        WM_IME_SETCONTEXT | WM_IME_NOTIFY | WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION | WM_IME_COMPOSITION => {
+        WM_IME_SETCONTEXT
+        | WM_IME_NOTIFY
+        | WM_IME_STARTCOMPOSITION
+        | WM_IME_ENDCOMPOSITION
+        | WM_IME_COMPOSITION => {
             // Evidence for the next desktop run: which IME messages arrive, and what they carry.
             if IME_MSG_LOGS.fetch_add(1, SeqCst) < 400 {
-                eprintln!("[swiftright-render] ime_msg msg=0x{msg:04X} wparam=0x{w:X} lparam=0x{:X}", l as usize);
+                eprintln!(
+                    "[swiftright-render] ime_msg msg=0x{msg:04X} wparam=0x{w:X} lparam=0x{:X}",
+                    l as usize
+                );
             }
             if msg == WM_IME_ENDCOMPOSITION {
                 ime_remember(i32::MIN, 0, 0, 0);
                 sys_caret_destroy();
             }
-            if msg == WM_IME_COMPOSITION || msg == WM_IME_STARTCOMPOSITION || (msg == WM_IME_NOTIFY && matches!(w, 3 | 4 | 5 | 6 | 7)) {
+            if msg == WM_IME_COMPOSITION
+                || msg == WM_IME_STARTCOMPOSITION
+                || (msg == WM_IME_NOTIFY && matches!(w, 3 | 4 | 5 | 6 | 7))
+            {
                 place_ime_windows(hwnd);
             }
             if msg == WM_IME_NOTIFY && (w == 5 || w == 3) {
@@ -2141,22 +2553,38 @@ fn read_client_metrics() -> Option<(u32, u32, f32)> {
         scale::note_gpui_scale(dpi as f32 / 96.0);
     }
     // An explicit render scale replaces the DPI-derived one; without it this is the previous expression.
-    let s = scale::effective_scale(scale::override_scale(), dpi, f32::from_bits(WIN_SCALE_BITS.load(SeqCst)));
+    let s = scale::effective_scale(
+        scale::override_scale(),
+        dpi,
+        f32::from_bits(WIN_SCALE_BITS.load(SeqCst)),
+    );
     Some((w, h, s))
 }
 
 /// Called just before the ready callback: metrics read by the host inside it are the settled client size. If they differ
 /// from the early sample, the metrics event is queued now, ahead of any paint, so it precedes or accompanies ready.
 fn settle_client_metrics(req_w_dip: u32, req_h_dip: u32) {
-    let Some((w, h, s)) = read_client_metrics() else { return };
+    let Some((w, h, s)) = read_client_metrics() else {
+        return;
+    };
     let changed = publish_window_metrics(w, h, s);
     eprintln!(
         "[swiftright-render] ready metrics requested={}x{}dip ready-client={}x{}px scale={} changed_since_initial={}",
         req_w_dip, req_h_dip, w, h, s, changed
     );
     if let Some(o) = scale::override_scale() {
-        let (ew, eh) = (scale::physical_px(req_w_dip, o), scale::physical_px(req_h_dip, o));
-        eprintln!("[swiftright-render] render-scale ready: client {}x{}px expected {}x{}px matches={}", w, h, ew, eh, (w, h) == (ew, eh));
+        let (ew, eh) = (
+            scale::physical_px(req_w_dip, o),
+            scale::physical_px(req_h_dip, o),
+        );
+        eprintln!(
+            "[swiftright-render] render-scale ready: client {}x{}px expected {}x{}px matches={}",
+            w,
+            h,
+            ew,
+            eh,
+            (w, h) == (ew, eh)
+        );
     }
 }
 
@@ -2164,10 +2592,17 @@ fn launch(cx: &mut App, title: String, width: u32, height: u32, host: Host) {
     // Rev 0.10: with an explicit render scale S the client area must be `dip * S` physical px. GPUI converts the logical size it is
     // given with the display's scale G, so ask for `dip * S / G`. Without an override the request is exactly `dip` (unchanged).
     let ovr = scale::override_scale();
-    let g0 = if ovr.is_some() { primary_monitor_scale() } else { 1.0 };
+    let g0 = if ovr.is_some() {
+        primary_monitor_scale()
+    } else {
+        1.0
+    };
     let bounds = Bounds::centered(
         None,
-        size(px(scale::requested_logical_size(width, ovr, g0)), px(scale::requested_logical_size(height, ovr, g0))),
+        size(
+            px(scale::requested_logical_size(width, ovr, g0)),
+            px(scale::requested_logical_size(height, ovr, g0)),
+        ),
         cx,
     );
     let handle: WindowHandle<RootView> = match cx.open_window(
@@ -2337,7 +2772,8 @@ fn launch(cx: &mut App, title: String, width: u32, height: u32, host: Host) {
                 if let Some(req) = pending {
                     if !close_issued {
                         let queued = qpc_now();
-                        cx.spawn(async move |_cx: &mut AsyncApp| run_modal(req, "spawn", queued)).detach();
+                        cx.spawn(async move |_cx: &mut AsyncApp| run_modal(req, "spawn", queued))
+                            .detach();
                     }
                 }
             } else if close_issued {
@@ -2365,7 +2801,10 @@ fn launch(cx: &mut App, title: String, width: u32, height: u32, host: Host) {
                     ui.runs.clear();
                     ui.images.clear();
                 });
-                DROPPED_IMAGES.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                DROPPED_IMAGES
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clear();
                 {
                     let mut a = crate::ax::lock_ax();
                     a.nodes.clear();
@@ -2475,7 +2914,9 @@ pub fn run(title: String, width: u32, height: u32, host: Host, wake: usize) -> S
     // virtualised 96-dpi window that is bitmap-stretched (wrong hit-test/paint extents).
     // A host manifest should declare it too; this call is a no-op once the process has a context.
     let dpi_rc = unsafe { SetProcessDpiAwarenessContext(-4) };
-    eprintln!("[swiftright-render] SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) -> {dpi_rc}");
+    eprintln!(
+        "[swiftright-render] SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) -> {dpi_rc}"
+    );
     set_host(Some(host));
     UI_THREAD.store(unsafe { GetCurrentThreadId() }, SeqCst);
     if std::thread::Builder::new()
@@ -2564,7 +3005,10 @@ mod wheel_tests {
     #[test]
     fn message_fields_are_signed_words() {
         // One notch away from the user (+120) at screen (100, 200), no keys.
-        assert_eq!(wheel_message_fields((120usize << 16) | 0, (200isize << 16) | 100), (120, 0, 100, 200));
+        assert_eq!(
+            wheel_message_fields((120usize << 16) | 0, (200isize << 16) | 100),
+            (120, 0, 100, 200)
+        );
         // One notch toward the user (-120 = 0xFF88) with Ctrl (MK_CONTROL 0x8), on a monitor left of and above the primary.
         let w = (0xFF88usize << 16) | 0x8;
         let l = (((-50i16) as u16 as isize) << 16) | ((-300i16) as u16 as isize);
@@ -2574,8 +3018,15 @@ mod wheel_tests {
     #[test]
     fn modifiers_and_the_precise_bit() {
         assert_eq!(wheel_modifiers(0, false, 120, 0), 0);
-        assert_eq!(wheel_modifiers(0, false, -240, 0), 0, "whole notches are not precise");
-        assert_eq!(wheel_modifiers(0x4 | 0x8, true, 120, 0), MOD_SHIFT | MOD_CTRL | MOD_ALT);
+        assert_eq!(
+            wheel_modifiers(0, false, -240, 0),
+            0,
+            "whole notches are not precise"
+        );
+        assert_eq!(
+            wheel_modifiers(0x4 | 0x8, true, 120, 0),
+            MOD_SHIFT | MOD_CTRL | MOD_ALT
+        );
         assert_eq!(wheel_modifiers(0, false, 30, 0), MOD_PRECISE);
         assert_eq!(wheel_modifiers(0, false, 0, -15), MOD_PRECISE);
     }
@@ -2601,8 +3052,16 @@ mod ax_throttle_tests {
     fn no_rest_after_the_interval_before_the_first_publish_or_unthrottled() {
         assert_eq!(ax_throttle_rest(LAST + MIN, LAST, MIN), None);
         assert_eq!(ax_throttle_rest(LAST + 250 * MS, LAST, MIN), None);
-        assert_eq!(ax_throttle_rest(LAST + MS, 0, MIN), None, "nothing published yet");
-        assert_eq!(ax_throttle_rest(LAST + MS, LAST, 0), None, "SWR_AX_MIN_MS=0 publishes every snapshot");
+        assert_eq!(
+            ax_throttle_rest(LAST + MS, 0, MIN),
+            None,
+            "nothing published yet"
+        );
+        assert_eq!(
+            ax_throttle_rest(LAST + MS, LAST, 0),
+            None,
+            "SWR_AX_MIN_MS=0 publishes every snapshot"
+        );
     }
 
     #[test]
@@ -2619,12 +3078,16 @@ mod ax_throttle_tests {
     fn early_timer_is_healed_by_the_retry_loop_but_not_by_a_single_check() {
         // 5 percent early, like a coarse timer.
         let fire = |wait: Duration| (wait.as_nanos() as i64) * 95 / 100;
-        let first_wait = ax_retry_wait(qpc_ns(ax_throttle_rest(LAST + 10 * MS, LAST, MIN).unwrap()));
+        let first_wait =
+            ax_retry_wait(qpc_ns(ax_throttle_rest(LAST + 10 * MS, LAST, MIN).unwrap()));
         assert_eq!(first_wait, Duration::from_millis(90));
 
         // Old behaviour: one wake, one check, result discarded.
         let now = LAST + 10 * MS + fire(first_wait);
-        assert!(ax_throttle_rest(now, LAST, MIN).is_some(), "the single check is throttled again: the publish would be lost");
+        assert!(
+            ax_throttle_rest(now, LAST, MIN).is_some(),
+            "the single check is throttled again: the publish would be lost"
+        );
 
         // New behaviour: loop while throttled.
         let mut now = LAST + 10 * MS;
@@ -2642,7 +3105,10 @@ mod ax_throttle_tests {
             }
         };
         assert!(retries >= 1, "the early wake was re-throttled and retried");
-        assert!(published_at - LAST >= MIN, "published only after the interval, never inside it");
+        assert!(
+            published_at - LAST >= MIN,
+            "published only after the interval, never inside it"
+        );
     }
 
     /// A newer commit publishing during the wait restarts the interval: the loop waits that out too, then publishes the newest snapshot.
@@ -2654,11 +3120,16 @@ mod ax_throttle_tests {
         // At LAST+100 ms the wait ends exactly while present() has just published a newer commit (last = now).
         now += wait.as_nanos() as i64;
         last = now - MS;
-        let rest = ax_throttle_rest(now, last, MIN).expect("interval restarted by the other publish");
+        let rest =
+            ax_throttle_rest(now, last, MIN).expect("interval restarted by the other publish");
         assert_eq!(rest, MIN - MS);
         wait = ax_retry_wait(qpc_ns(rest));
         now += wait.as_nanos() as i64;
-        assert_eq!(ax_throttle_rest(now, last, MIN), None, "the second wake publishes");
+        assert_eq!(
+            ax_throttle_rest(now, last, MIN),
+            None,
+            "the second wake publishes"
+        );
     }
 
     fn qpc_ns(ticks: i64) -> u64 {

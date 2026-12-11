@@ -15,16 +15,41 @@ use std::sync::atomic::Ordering::SeqCst;
 
 #[derive(Clone)]
 pub enum Prim {
-    Rect { r: [f32; 4], color: u32, border_color: u32, border_w: f32, radius: f32 },
-    Text { x: f32, y: f32, run: Arc<Measured> },
-    Underline { r: [f32; 4], color: u32 },
+    Rect {
+        r: [f32; 4],
+        color: u32,
+        border_color: u32,
+        border_w: f32,
+        radius: f32,
+    },
+    Text {
+        x: f32,
+        y: f32,
+        run: Arc<Measured>,
+    },
+    Underline {
+        r: [f32; 4],
+        color: u32,
+    },
     /// Rev 0.6: the image scaled to fill `r`, corner radius `radius` (physical px).
-    Image { r: [f32; 4], radius: f32, img: Arc<TrackedImage> },
+    Image {
+        r: [f32; 4],
+        radius: f32,
+        img: Arc<TrackedImage>,
+    },
     /// Rev 0.12: a filled and/or stroked path (physical px, window space). `fill`/`stroke` are 0xRRGGBBAA; alpha 0 = absent.
-    Path { path: Arc<PathData>, fill: u32, stroke: u32, stroke_w: f32 },
+    Path {
+        path: Arc<PathData>,
+        fill: u32,
+        stroke: u32,
+        stroke_w: f32,
+    },
     ClipPush([f32; 4]),
     /// Rev 0.12: a clip by path (also intersected with the rect). Closed by the same ClipPop as ClipPush.
-    ClipPath { r: [f32; 4], path: Arc<PathData> },
+    ClipPath {
+        r: [f32; 4],
+        path: Arc<PathData>,
+    },
     ClipPop,
     TranslatePush(f32, f32),
     TranslatePop,
@@ -106,7 +131,9 @@ impl Tree {
         let mut cur = id;
         let mut hops = 0;
         while cur != 0 && hops <= 256 {
-            let Some(n) = self.nodes.get(&cur) else { return false };
+            let Some(n) = self.nodes.get(&cur) else {
+                return false;
+            };
             if n.sem.as_ref().is_some_and(|s| s.flags & SEM_DISABLED != 0) {
                 return true;
             }
@@ -171,7 +198,10 @@ pub unsafe fn slice_of<'a, T>(p: *const T, n: u32) -> Result<&'a [T], Status> {
 }
 
 fn rect4(r: &Rect) -> Result<[f32; 4], Status> {
-    if !(r.x.is_finite() && r.y.is_finite() && r.w.is_finite() && r.h.is_finite()) || r.w < 0.0 || r.h < 0.0 {
+    if !(r.x.is_finite() && r.y.is_finite() && r.w.is_finite() && r.h.is_finite())
+        || r.w < 0.0
+        || r.h < 0.0
+    {
         return Err(E_BAD_ARG);
     }
     Ok([r.x, r.y, r.w, r.h])
@@ -206,7 +236,11 @@ unsafe fn convert_prims_with(
             }),
             PRIM_TEXT_RUN => {
                 let run = runs.get(p.text_run).ok_or(E_STALE_HANDLE)?;
-                out.push(Prim::Text { x: p.rect.x, y: p.rect.y, run });
+                out.push(Prim::Text {
+                    x: p.rect.x,
+                    y: p.rect.y,
+                    run,
+                });
             }
             PRIM_UNDERLINE => {
                 let r = rect4(&p.rect)?;
@@ -217,7 +251,11 @@ unsafe fn convert_prims_with(
             }
             PRIM_IMAGE => {
                 let img = images.get(p.image).ok_or(E_STALE_HANDLE)?;
-                out.push(Prim::Image { r: rect4(&p.rect)?, radius: p.radius.max(0.0), img });
+                out.push(Prim::Image {
+                    r: rect4(&p.rect)?,
+                    radius: p.radius.max(0.0),
+                    img,
+                });
             }
             PRIM_PATH => {
                 // Rev 0.12: image_id names the path table entry; color = fill, border_color/border_width = stroke.
@@ -225,7 +263,11 @@ unsafe fn convert_prims_with(
                 if !p.border_width.is_finite() || p.border_width < 0.0 {
                     return Err(E_BAD_ARG);
                 }
-                let stroke_w = if p.border_color & 0xFF != 0 { p.border_width } else { 0.0 };
+                let stroke_w = if p.border_color & 0xFF != 0 {
+                    p.border_width
+                } else {
+                    0.0
+                };
                 if p.color & 0xFF != 0 || stroke_w > 0.0 {
                     out.push(Prim::Path {
                         path: path.clone(),
@@ -241,7 +283,10 @@ unsafe fn convert_prims_with(
                 // and clip by the rect alone.
                 if p.image_id != 0 {
                     let path = paths.get(p.image_id as usize - 1).ok_or(E_BAD_ARG)?;
-                    out.push(Prim::ClipPath { r: rect4(&p.rect)?, path: path.clone() });
+                    out.push(Prim::ClipPath {
+                        r: rect4(&p.rect)?,
+                        path: path.clone(),
+                    });
                 } else {
                     out.push(Prim::ClipPush(rect4(&p.rect)?));
                 }
@@ -310,7 +355,9 @@ unsafe fn arc_str(p: *const c_char, len: u32, old: Option<&Arc<str>>) -> Result<
             return Ok(o.clone());
         }
     }
-    std::str::from_utf8(bytes).map(Arc::from).map_err(|_| E_BAD_ARG)
+    std::str::from_utf8(bytes)
+        .map(Arc::from)
+        .map_err(|_| E_BAD_ARG)
 }
 
 /// Converts the semantic payload of an upsert. `old` is the semantic of the node being replaced (if any): every string, run and
@@ -362,7 +409,9 @@ unsafe fn convert_sem(s: &Semantic, old: Option<&Sem>) -> Result<Sem, Status> {
                 all_same = false;
                 runs.push(AxRun {
                     id: r.id,
-                    text: std::str::from_utf8(text).map(Arc::from).map_err(|_| E_BAD_ARG)?,
+                    text: std::str::from_utf8(text)
+                        .map(Arc::from)
+                        .map_err(|_| E_BAD_ARG)?,
                     lengths: Arc::from(lengths),
                     positions: Arc::from(positions),
                     widths: Arc::from(widths),
@@ -392,7 +441,12 @@ unsafe fn convert_sem(s: &Semantic, old: Option<&Sem>) -> Result<Sem, Status> {
         extras: None,
         runs,
         sel: if s.flags & SEM_HAS_SELECTION != 0 {
-            Some((s.sel_anchor_run, s.sel_anchor_char, s.sel_focus_run, s.sel_focus_char))
+            Some((
+                s.sel_anchor_run,
+                s.sel_anchor_char,
+                s.sel_focus_run,
+                s.sel_focus_char,
+            ))
         } else {
             None
         },
@@ -442,15 +496,25 @@ pub unsafe fn commit_ranges(
 fn check_ranges(ranges: &[RangeEntry], ups: &[Node]) -> Result<HashMap<u64, [f64; 5]>, Status> {
     let mut m: HashMap<u64, [f64; 5]> = HashMap::with_capacity(ranges.len());
     for r in ranges {
-        let ok = [r.value, r.min, r.max, r.step, r.jump].iter().all(|v| v.is_finite())
+        let ok = [r.value, r.min, r.max, r.step, r.jump]
+            .iter()
+            .all(|v| v.is_finite())
             && r.min <= r.max
             && r.value >= r.min
             && r.value <= r.max
             && r.step >= 0.0
             && r.jump >= 0.0
             && r.flags == 0;
-        let slider = ups.iter().any(|n| n.id == r.id && n.has_semantic != 0 && (n.semantic.role == ROLE_SLIDER || n.semantic.role == ROLE_SCROLL_BAR));
-        if !ok || !slider || m.insert(r.id, [r.value, r.min, r.max, r.step, r.jump]).is_some() {
+        let slider = ups.iter().any(|n| {
+            n.id == r.id
+                && n.has_semantic != 0
+                && (n.semantic.role == ROLE_SLIDER || n.semantic.role == ROLE_SCROLL_BAR)
+        });
+        if !ok
+            || !slider
+            || m.insert(r.id, [r.value, r.min, r.max, r.step, r.jump])
+                .is_some()
+        {
             return Err(E_BAD_ARG);
         }
     }
@@ -472,7 +536,10 @@ pub unsafe fn commit_tables(
 /// Rev 0.13: every entry names a semantic node upserted by the same transaction (no duplicates); flags within AXE_KNOWN; a heading
 /// level (1..=6) only with AXE_HEADER; each string at most AX_EXTRA_STR_MAX bytes of UTF-8. Anything else is E_BAD_ARG (E_TOO_LARGE
 /// for a long string or table) and nothing is applied. An entry with no content at all stores nothing.
-unsafe fn check_extras(extras: &[AxExtraEntry], ups: &[Node]) -> Result<HashMap<u64, Arc<AxExtras>>, Status> {
+unsafe fn check_extras(
+    extras: &[AxExtraEntry],
+    ups: &[Node],
+) -> Result<HashMap<u64, Arc<AxExtras>>, Status> {
     if extras.len() as u64 > MAX_AX_EXTRAS as u64 {
         return Err(E_TOO_LARGE);
     }
@@ -484,7 +551,10 @@ unsafe fn check_extras(extras: &[AxExtraEntry], ups: &[Node]) -> Result<HashMap<
         arc_str(s.ptr, s.len, None)
     };
     for e in extras {
-        if e.flags & !AXE_KNOWN != 0 || e.heading_level > 6 || (e.heading_level != 0 && e.flags & AXE_HEADER == 0) {
+        if e.flags & !AXE_KNOWN != 0
+            || e.heading_level > 6
+            || (e.heading_level != 0 && e.flags & AXE_HEADER == 0)
+        {
             return Err(E_BAD_ARG);
         }
         if !ups.iter().any(|n| n.id == e.id && n.has_semantic != 0) {
@@ -498,7 +568,11 @@ unsafe fn check_extras(extras: &[AxExtraEntry], ups: &[Node]) -> Result<HashMap<
             link: e.flags & AXE_LINK != 0,
             heading_level: e.heading_level as u8,
         };
-        let stored = if x == AxExtras::default() { None } else { Some(Arc::new(x)) };
+        let stored = if x == AxExtras::default() {
+            None
+        } else {
+            Some(Arc::new(x))
+        };
         if m.contains_key(&e.id) {
             return Err(E_BAD_ARG);
         }
@@ -519,7 +593,10 @@ pub unsafe fn commit_full(
     paths: &[Arc<PathData>],
     extras: &[AxExtraEntry],
 ) -> Result<AxShared, Status> {
-    if t.upsert_count > MAX_UPSERTS || t.remove_count > MAX_REMOVES || t.primitive_count > MAX_PRIMITIVES {
+    if t.upsert_count > MAX_UPSERTS
+        || t.remove_count > MAX_REMOVES
+        || t.primitive_count > MAX_PRIMITIVES
+    {
         return Err(E_TOO_LARGE);
     }
     if t.version <= tree.version {
@@ -542,9 +619,14 @@ pub unsafe fn commit_full(
         if end > prims.len() {
             return Err(E_BAD_ARG);
         }
-        let node_prims = convert_prims_with(&prims[n.prim_offset as usize..end], runs, images, paths)?;
+        let node_prims =
+            convert_prims_with(&prims[n.prim_offset as usize..end], runs, images, paths)?;
         let old_sem = tree.nodes.get(&n.id).and_then(|o| o.sem.as_ref());
-        let mut sem = if n.has_semantic != 0 { Some(convert_sem(&n.semantic, old_sem)?) } else { None };
+        let mut sem = if n.has_semantic != 0 {
+            Some(convert_sem(&n.semantic, old_sem)?)
+        } else {
+            None
+        };
         if let Some(s) = sem.as_mut() {
             s.range = range_map.get(&n.id).copied();
             s.extras = extras_map.get(&n.id).cloned();
@@ -565,7 +647,11 @@ pub unsafe fn commit_full(
     let mut structure_changed = false;
     let mut dead: HashSet<u64> = HashSet::new();
     if !rems.is_empty() {
-        let mut stack: Vec<u64> = rems.iter().copied().filter(|id| tree.nodes.contains_key(id)).collect();
+        let mut stack: Vec<u64> = rems
+            .iter()
+            .copied()
+            .filter(|id| tree.nodes.contains_key(id))
+            .collect();
         while let Some(id) = stack.pop() {
             if dead.insert(id) {
                 if let Some(ch) = tree.kids.get(&id) {
@@ -730,7 +816,11 @@ fn build_ax(tree: &Tree) -> AxShared {
             role: s.role,
             actions: s.actions,
             // SWR_SEM_DISABLED is inherited by semantic descendants of a disabled node.
-            flags: if tree.is_disabled(n.id) { s.flags | SEM_DISABLED } else { s.flags },
+            flags: if tree.is_disabled(n.id) {
+                s.flags | SEM_DISABLED
+            } else {
+                s.flags
+            },
             toggled: s.toggled,
             range: s.range,
             label: s.label.clone(),
@@ -767,7 +857,10 @@ mod tests {
         images: &Slab<TrackedImage>,
         t: &Transaction,
     ) -> Result<(HashMap<u64, PNode>, Vec<u64>), Status> {
-        if t.upsert_count > MAX_UPSERTS || t.remove_count > MAX_REMOVES || t.primitive_count > MAX_PRIMITIVES {
+        if t.upsert_count > MAX_UPSERTS
+            || t.remove_count > MAX_REMOVES
+            || t.primitive_count > MAX_PRIMITIVES
+        {
             return Err(E_TOO_LARGE);
         }
         if t.version <= version {
@@ -781,7 +874,11 @@ mod tests {
             let mut dead: HashSet<u64> = rems.iter().copied().collect();
             loop {
                 let before = dead.len();
-                let more: Vec<u64> = staged.values().filter(|n| dead.contains(&n.parent)).map(|n| n.id).collect();
+                let more: Vec<u64> = staged
+                    .values()
+                    .filter(|n| dead.contains(&n.parent))
+                    .map(|n| n.id)
+                    .collect();
                 dead.extend(more);
                 if dead.len() == before {
                     break;
@@ -801,10 +898,22 @@ mod tests {
                 return Err(E_BAD_ARG);
             }
             let node_prims = convert_prims(&prims[n.prim_offset as usize..end], runs, images)?;
-            let sem = if n.has_semantic != 0 { Some(convert_sem(&n.semantic, None)?) } else { None };
+            let sem = if n.has_semantic != 0 {
+                Some(convert_sem(&n.semantic, None)?)
+            } else {
+                None
+            };
             staged.insert(
                 n.id,
-                PNode { id: n.id, parent: n.parent, order: n.order, flags: n.flags, bounds: rect4(&n.bounds)?, prims: node_prims, sem },
+                PNode {
+                    id: n.id,
+                    parent: n.parent,
+                    order: n.order,
+                    flags: n.flags,
+                    bounds: rect4(&n.bounds)?,
+                    prims: node_prims,
+                    sem,
+                },
             );
         }
         for n in staged.values() {
@@ -856,7 +965,17 @@ mod tests {
 
     impl Tx {
         fn new(version: u64) -> Tx {
-            Tx { nodes: vec![], prims: vec![], removes: vec![], _strings: vec![], _runs: vec![], _floats: vec![], _bytes: vec![], version, focus: 0 }
+            Tx {
+                nodes: vec![],
+                prims: vec![],
+                removes: vec![],
+                _strings: vec![],
+                _runs: vec![],
+                _floats: vec![],
+                _bytes: vec![],
+                version,
+                focus: 0,
+            }
         }
 
         fn raw(&self) -> Transaction {
@@ -885,17 +1004,52 @@ mod tests {
         }
 
         /// A node with a rect primitive, optionally a text run primitive, optionally a semantic with one AX run.
-        fn node(&mut self, id: u64, parent: u64, order: u32, x: f32, label: Option<&str>, run_id: u64, text_run: u64) {
+        fn node(
+            &mut self,
+            id: u64,
+            parent: u64,
+            order: u32,
+            x: f32,
+            label: Option<&str>,
+            run_id: u64,
+            text_run: u64,
+        ) {
             let prim_offset = self.prims.len() as u32;
             let mut prim_count = 1;
             self.prims.push(Primitive {
-                kind: PRIM_RECT, color: 0xFF0000FF, rect: Rect { x, y: 0.0, w: 10.0, h: 10.0 }, border_color: 0, border_width: 0.0,
-                radius: 0.0, image_id: 0, text_run: 0, m: [0.0; 6], image: 0,
+                kind: PRIM_RECT,
+                color: 0xFF0000FF,
+                rect: Rect {
+                    x,
+                    y: 0.0,
+                    w: 10.0,
+                    h: 10.0,
+                },
+                border_color: 0,
+                border_width: 0.0,
+                radius: 0.0,
+                image_id: 0,
+                text_run: 0,
+                m: [0.0; 6],
+                image: 0,
             });
             if text_run != 0 {
                 self.prims.push(Primitive {
-                    kind: PRIM_TEXT_RUN, color: 0, rect: Rect { x, y: 0.0, w: 0.0, h: 0.0 }, border_color: 0, border_width: 0.0,
-                    radius: 0.0, image_id: 0, text_run, m: [0.0; 6], image: 0,
+                    kind: PRIM_TEXT_RUN,
+                    color: 0,
+                    rect: Rect {
+                        x,
+                        y: 0.0,
+                        w: 0.0,
+                        h: 0.0,
+                    },
+                    border_color: 0,
+                    border_width: 0.0,
+                    radius: 0.0,
+                    image_id: 0,
+                    text_run,
+                    m: [0.0; 6],
+                    image: 0,
                 });
                 prim_count += 1;
             }
@@ -909,14 +1063,34 @@ mod tests {
                 semantic.role = ROLE_STATIC_TEXT;
                 if run_id != 0 {
                     let (tp, tl) = self.string(l);
-                    let lengths: Box<[u8]> = l.chars().map(|c| c.len_utf8() as u8).collect::<Vec<_>>().into();
-                    let positions: Box<[f32]> = (0..l.chars().count()).map(|i| i as f32 * 8.0).collect::<Vec<_>>().into();
+                    let lengths: Box<[u8]> = l
+                        .chars()
+                        .map(|c| c.len_utf8() as u8)
+                        .collect::<Vec<_>>()
+                        .into();
+                    let positions: Box<[f32]> = (0..l.chars().count())
+                        .map(|i| i as f32 * 8.0)
+                        .collect::<Vec<_>>()
+                        .into();
                     let widths: Box<[f32]> = vec![8.0; l.chars().count()].into();
                     let words: Box<[u8]> = vec![0u8].into();
                     let run = Box::new(AxTextRun {
-                        id: run_id, text: tp, char_lengths: lengths.as_ptr(), char_positions: positions.as_ptr(), char_widths: widths.as_ptr(),
-                        word_starts: words.as_ptr(), bounds: Rect { x, y: 0.0, w: 80.0, h: 10.0 }, text_len: tl,
-                        char_count: lengths.len() as u32, word_start_count: 1, reserved: 0,
+                        id: run_id,
+                        text: tp,
+                        char_lengths: lengths.as_ptr(),
+                        char_positions: positions.as_ptr(),
+                        char_widths: widths.as_ptr(),
+                        word_starts: words.as_ptr(),
+                        bounds: Rect {
+                            x,
+                            y: 0.0,
+                            w: 80.0,
+                            h: 10.0,
+                        },
+                        text_len: tl,
+                        char_count: lengths.len() as u32,
+                        word_start_count: 1,
+                        reserved: 0,
                     });
                     semantic.runs = &*run as *const AxTextRun;
                     semantic.run_count = 1;
@@ -928,27 +1102,62 @@ mod tests {
                 }
             }
             self.nodes.push(Node {
-                id, parent, bounds: Rect { x, y: 0.0, w: 10.0, h: 10.0 }, order, flags: NODE_HIT_TARGET, prim_offset, prim_count,
-                has_semantic: has, reserved: 0, semantic,
+                id,
+                parent,
+                bounds: Rect {
+                    x,
+                    y: 0.0,
+                    w: 10.0,
+                    h: 10.0,
+                },
+                order,
+                flags: NODE_HIT_TARGET,
+                prim_offset,
+                prim_count,
+                has_semantic: has,
+                reserved: 0,
+                semantic,
             });
         }
     }
 
     fn slabs() -> (RunSlab, Slab<TrackedImage>) {
-        (Slab::new(&LIVE_RUNS, MAX_RUNS), Slab::new(&IMAGE_HANDLES, 16))
+        (
+            Slab::new(&LIVE_RUNS, MAX_RUNS),
+            Slab::new(&IMAGE_HANDLES, 16),
+        )
     }
 
     fn prim(kind: u32) -> Primitive {
         Primitive {
-            kind, color: 0, rect: Rect { x: 0.0, y: 0.0, w: 10.0, h: 10.0 }, border_color: 0, border_width: 0.0, radius: 0.0,
-            image_id: 0, text_run: 0, m: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], image: 0,
+            kind,
+            color: 0,
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 10.0,
+                h: 10.0,
+            },
+            border_color: 0,
+            border_width: 0.0,
+            radius: 0.0,
+            image_id: 0,
+            text_run: 0,
+            m: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            image: 0,
         }
     }
 
     fn square_table() -> Vec<Arc<PathData>> {
         let cmds = [PATH_CMD_MOVE, PATH_CMD_LINE, PATH_CMD_LINE, PATH_CMD_CLOSE];
         let pts = [0.0, 0.0, 10.0, 0.0, 10.0, 10.0];
-        let e = PathEntry { cmd_offset: 0, cmd_count: 4, pt_offset: 0, pt_count: 3, ..Default::default() };
+        let e = PathEntry {
+            cmd_offset: 0,
+            cmd_count: 4,
+            pt_offset: 0,
+            pt_count: 3,
+            ..Default::default()
+        };
         crate::paths::decode_table(&[e], &cmds, &pts).unwrap()
     }
 
@@ -959,11 +1168,19 @@ mod tests {
         let mut p = prim(PRIM_PATH);
         p.color = 0xFF0000FF;
         // No table (an older transaction): the index is out of range.
-        assert_eq!(unsafe { convert_prims(&[p], &runs, &images) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims(&[p], &runs, &images) }.err(),
+            Some(E_BAD_ARG)
+        );
         let out = unsafe { convert_prims_with(&[p], &runs, &images, &table) }.unwrap();
-        assert!(matches!(out[0], Prim::Path { fill: 0xFF0000FF, stroke: 0, stroke_w, .. } if stroke_w == 0.0));
+        assert!(
+            matches!(out[0], Prim::Path { fill: 0xFF0000FF, stroke: 0, stroke_w, .. } if stroke_w == 0.0)
+        );
         p.image_id = 1;
-        assert_eq!(unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(),
+            Some(E_BAD_ARG)
+        );
     }
 
     #[test]
@@ -974,15 +1191,25 @@ mod tests {
         p.border_color = 0x00FF00FF;
         p.border_width = 2.0;
         let out = unsafe { convert_prims_with(&[p], &runs, &images, &table) }.unwrap();
-        assert!(matches!(out[0], Prim::Path { fill: 0, stroke: 0x00FF00FF, stroke_w, .. } if stroke_w == 2.0));
+        assert!(
+            matches!(out[0], Prim::Path { fill: 0, stroke: 0x00FF00FF, stroke_w, .. } if stroke_w == 2.0)
+        );
         // Neither fill nor stroke paints nothing and is dropped, not an error.
         p.border_color = 0;
-        assert!(unsafe { convert_prims_with(&[p], &runs, &images, &table) }.unwrap().is_empty());
+        assert!(unsafe { convert_prims_with(&[p], &runs, &images, &table) }
+            .unwrap()
+            .is_empty());
         p.border_color = 0x00FF00FF;
         p.border_width = f32::NAN;
-        assert_eq!(unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(),
+            Some(E_BAD_ARG)
+        );
         p.border_width = -1.0;
-        assert_eq!(unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims_with(&[p], &runs, &images, &table) }.err(),
+            Some(E_BAD_ARG)
+        );
     }
 
     #[test]
@@ -1000,26 +1227,55 @@ mod tests {
         assert!(matches!(out[0], Prim::ClipPush(_)));
         // Bad index, unbalanced.
         push.image_id = 2;
-        assert_eq!(unsafe { convert_prims_with(&[push, pop], &runs, &images, &table) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims_with(&[push, pop], &runs, &images, &table) }.err(),
+            Some(E_BAD_ARG)
+        );
         push.image_id = 1;
-        assert_eq!(unsafe { convert_prims_with(&[push], &runs, &images, &table) }.err(), Some(E_BAD_ARG));
+        assert_eq!(
+            unsafe { convert_prims_with(&[push], &runs, &images, &table) }.err(),
+            Some(E_BAD_ARG)
+        );
     }
 
     fn measured() -> Arc<Measured> {
         Arc::new(Measured {
-            text: "x".into(), wrapped: vec![], cells: vec![], lines: vec![], width: 8.0, height: 24.0, first_baseline: 18.0,
-            last_baseline: 18.0, line_height_dip: 24.0, scale: 1.0, gpui_ratio: 1.0, char_count: 1, key: 1, src: None, ext: Default::default(),
+            text: "x".into(),
+            wrapped: vec![],
+            cells: vec![],
+            lines: vec![],
+            width: 8.0,
+            height: 24.0,
+            first_baseline: 18.0,
+            last_baseline: 18.0,
+            line_height_dip: 24.0,
+            scale: 1.0,
+            gpui_ratio: 1.0,
+            char_count: 1,
+            key: 1,
+            src: None,
+            ext: Default::default(),
         })
     }
 
     /// The comparable content of a table.
-    fn digest(nodes: &HashMap<u64, PNode>) -> Vec<(u64, u64, u32, u32, [i64; 4], usize, Option<(String, usize)>)> {
+    fn digest(
+        nodes: &HashMap<u64, PNode>,
+    ) -> Vec<(u64, u64, u32, u32, [i64; 4], usize, Option<(String, usize)>)> {
         let mut v: Vec<_> = nodes
             .values()
             .map(|n| {
                 (
-                    n.id, n.parent, n.order, n.flags,
-                    [n.bounds[0] as i64, n.bounds[1] as i64, n.bounds[2] as i64, n.bounds[3] as i64],
+                    n.id,
+                    n.parent,
+                    n.order,
+                    n.flags,
+                    [
+                        n.bounds[0] as i64,
+                        n.bounds[1] as i64,
+                        n.bounds[2] as i64,
+                        n.bounds[3] as i64,
+                    ],
                     n.prims.len(),
                     n.sem.as_ref().map(|s| (s.label.to_string(), s.runs.len())),
                 )
@@ -1052,7 +1308,16 @@ mod tests {
         let mut tx = Tx::new(1);
         tx.node(1, 0, 0, 0.0, Some("Watch limit"), 0, 0);
         tx.nodes[0].semantic.role = ROLE_SLIDER;
-        let good = [RangeEntry { id: 1, value: 40.0, min: 0.0, max: 100.0, step: 1.0, jump: 10.0, flags: 0, reserved: 0 }];
+        let good = [RangeEntry {
+            id: 1,
+            value: 40.0,
+            min: 0.0,
+            max: 100.0,
+            step: 1.0,
+            jump: 10.0,
+            flags: 0,
+            reserved: 0,
+        }];
         let ax = unsafe { commit_ranges(&mut tree, &runs, &images, &tx.raw(), &good) }.unwrap();
         let n = ax.nodes.iter().find(|n| n.id == 1).unwrap();
         assert_eq!(n.role, ROLE_SLIDER);
@@ -1066,18 +1331,92 @@ mod tests {
         assert_eq!(ax.nodes.iter().find(|n| n.id == 1).unwrap().range, None);
 
         let cases: [(&str, RangeEntry); 6] = [
-            ("value above max", RangeEntry { id: 1, value: 101.0, min: 0.0, max: 100.0, step: 1.0, jump: 10.0, flags: 0, reserved: 0 }),
-            ("min above max", RangeEntry { id: 1, value: 5.0, min: 10.0, max: 0.0, step: 1.0, jump: 10.0, flags: 0, reserved: 0 }),
-            ("nan", RangeEntry { id: 1, value: f64::NAN, min: 0.0, max: 100.0, step: 1.0, jump: 10.0, flags: 0, reserved: 0 }),
-            ("negative step", RangeEntry { id: 1, value: 5.0, min: 0.0, max: 100.0, step: -1.0, jump: 10.0, flags: 0, reserved: 0 }),
-            ("unknown node", RangeEntry { id: 9, value: 5.0, min: 0.0, max: 100.0, step: 1.0, jump: 10.0, flags: 0, reserved: 0 }),
-            ("flags", RangeEntry { id: 1, value: 5.0, min: 0.0, max: 100.0, step: 1.0, jump: 10.0, flags: 1, reserved: 0 }),
+            (
+                "value above max",
+                RangeEntry {
+                    id: 1,
+                    value: 101.0,
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    jump: 10.0,
+                    flags: 0,
+                    reserved: 0,
+                },
+            ),
+            (
+                "min above max",
+                RangeEntry {
+                    id: 1,
+                    value: 5.0,
+                    min: 10.0,
+                    max: 0.0,
+                    step: 1.0,
+                    jump: 10.0,
+                    flags: 0,
+                    reserved: 0,
+                },
+            ),
+            (
+                "nan",
+                RangeEntry {
+                    id: 1,
+                    value: f64::NAN,
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    jump: 10.0,
+                    flags: 0,
+                    reserved: 0,
+                },
+            ),
+            (
+                "negative step",
+                RangeEntry {
+                    id: 1,
+                    value: 5.0,
+                    min: 0.0,
+                    max: 100.0,
+                    step: -1.0,
+                    jump: 10.0,
+                    flags: 0,
+                    reserved: 0,
+                },
+            ),
+            (
+                "unknown node",
+                RangeEntry {
+                    id: 9,
+                    value: 5.0,
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    jump: 10.0,
+                    flags: 0,
+                    reserved: 0,
+                },
+            ),
+            (
+                "flags",
+                RangeEntry {
+                    id: 1,
+                    value: 5.0,
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    jump: 10.0,
+                    flags: 1,
+                    reserved: 0,
+                },
+            ),
         ];
         for (i, (what, e)) in cases.iter().enumerate() {
             let mut t = Tx::new(10 + i as u64);
             t.node(1, 0, 0, 0.0, Some("Watch limit"), 0, 0);
             t.nodes[0].semantic.role = ROLE_SLIDER;
-            let r = unsafe { commit_ranges(&mut tree, &runs, &images, &t.raw(), std::slice::from_ref(e)) };
+            let r = unsafe {
+                commit_ranges(&mut tree, &runs, &images, &t.raw(), std::slice::from_ref(e))
+            };
             assert_eq!(r.err(), Some(E_BAD_ARG), "{what}");
         }
         // A range for a node that is not a slider.
@@ -1088,12 +1427,31 @@ mod tests {
         assert_eq!(tree.version, 2, "refused commits leave the version");
     }
 
-    fn extra(tx: &mut Tx, id: u64, help: &str, value: &str, description: &str, flags: u32, level: u32) -> AxExtraEntry {
+    fn extra(
+        tx: &mut Tx,
+        id: u64,
+        help: &str,
+        value: &str,
+        description: &str,
+        flags: u32,
+        level: u32,
+    ) -> AxExtraEntry {
         let h = tx.string(help);
         let v = tx.string(value);
         let d = tx.string(description);
-        let st = |(ptr, len): (*const c_char, u32)| Str { ptr, len, reserved: 0 };
-        AxExtraEntry { id, help: st(h), value: st(v), description: st(d), flags, heading_level: level }
+        let st = |(ptr, len): (*const c_char, u32)| Str {
+            ptr,
+            len,
+            reserved: 0,
+        };
+        AxExtraEntry {
+            id,
+            help: st(h),
+            value: st(v),
+            description: st(d),
+            flags,
+            heading_level: level,
+        }
     }
 
     /// Rev 0.13: the extras table decorates nodes of the same transaction; bad entries refuse the whole commit; an upsert without
@@ -1109,19 +1467,38 @@ mod tests {
             extra(&mut tx, 1, "", "", "", AXE_HEADER, 3),
             extra(&mut tx, 2, "Starts the scan", "ready", "", AXE_LINK, 0),
         ];
-        let ax = unsafe { commit_full(&mut tree, &runs, &images, &tx.raw(), &[], &[], &entries) }.unwrap();
-        let x1 = ax.nodes.iter().find(|n| n.id == 1).unwrap().extras.clone().unwrap();
+        let ax = unsafe { commit_full(&mut tree, &runs, &images, &tx.raw(), &[], &[], &entries) }
+            .unwrap();
+        let x1 = ax
+            .nodes
+            .iter()
+            .find(|n| n.id == 1)
+            .unwrap()
+            .extras
+            .clone()
+            .unwrap();
         assert!(x1.header && !x1.link);
         assert_eq!(x1.heading_level, 3);
-        let x2 = ax.nodes.iter().find(|n| n.id == 2).unwrap().extras.clone().unwrap();
-        assert_eq!((&*x2.help, &*x2.value, x2.link), ("Starts the scan", "ready", true));
+        let x2 = ax
+            .nodes
+            .iter()
+            .find(|n| n.id == 2)
+            .unwrap()
+            .extras
+            .clone()
+            .unwrap();
+        assert_eq!(
+            (&*x2.help, &*x2.value, x2.link),
+            ("Starts the scan", "ready", true)
+        );
 
         // A later upsert without an entry clears them; an entry with no content stores nothing.
         let mut tx2 = Tx::new(2);
         tx2.node(1, 0, 0, 0.0, Some("Title"), 0, 0);
         tx2.node(2, 0, 0, 0.0, Some("Scan"), 0, 0);
         let empty = [extra(&mut tx2, 2, "", "", "", 0, 0)];
-        let ax = unsafe { commit_full(&mut tree, &runs, &images, &tx2.raw(), &[], &[], &empty) }.unwrap();
+        let ax = unsafe { commit_full(&mut tree, &runs, &images, &tx2.raw(), &[], &[], &empty) }
+            .unwrap();
         assert!(ax.nodes.iter().all(|n| n.extras.is_none()));
 
         let long = "x".repeat(AX_EXTRA_STR_MAX as usize + 1);
@@ -1145,12 +1522,19 @@ mod tests {
                 2 => vec![extra(&mut t, 1, "", "", "", AXE_HEADER, 7)],
                 3 => vec![extra(&mut t, 9, "h", "", "", 0, 0)],
                 4 => vec![extra(&mut t, 2, "h", "", "", 0, 0)],
-                5 => vec![extra(&mut t, 1, "h", "", "", 0, 0), extra(&mut t, 1, "g", "", "", 0, 0)],
+                5 => vec![
+                    extra(&mut t, 1, "h", "", "", 0, 0),
+                    extra(&mut t, 1, "g", "", "", 0, 0),
+                ],
                 6 => vec![extra(&mut t, 1, &long, "", "", 0, 0)],
                 _ => {
                     let mut e = extra(&mut t, 1, "h", "", "", 0, 0);
                     let bad: Box<[u8]> = vec![0xff, 0xfe].into();
-                    e.help = Str { ptr: bad.as_ptr() as *const c_char, len: 2, reserved: 0 };
+                    e.help = Str {
+                        ptr: bad.as_ptr() as *const c_char,
+                        len: 2,
+                        reserved: 0,
+                    };
                     t._strings.push(bad);
                     vec![e]
                 }
@@ -1169,7 +1553,16 @@ mod tests {
         let mut tx = Tx::new(1);
         tx.node(1, 0, 0, 0.0, Some("Scroll bar"), 0, 0);
         tx.nodes[0].semantic.role = ROLE_SCROLL_BAR;
-        let entry = [RangeEntry { id: 1, value: 0.25, min: 0.0, max: 1.0, step: 0.0, jump: 0.0, flags: 0, reserved: 0 }];
+        let entry = [RangeEntry {
+            id: 1,
+            value: 0.25,
+            min: 0.0,
+            max: 1.0,
+            step: 0.0,
+            jump: 0.0,
+            flags: 0,
+            reserved: 0,
+        }];
         let ax = unsafe { commit_ranges(&mut tree, &runs, &images, &tx.raw(), &entry) }.unwrap();
         let n = ax.nodes.iter().find(|n| n.id == 1).unwrap();
         assert_eq!(n.role, ROLE_SCROLL_BAR);
@@ -1178,7 +1571,16 @@ mod tests {
         let mut tx2 = Tx::new(2);
         tx2.node(1, 0, 0, 0.0, Some("Scroll bar"), 0, 0);
         tx2.nodes[0].semantic.role = ROLE_SCROLL_BAR;
-        let bad = [RangeEntry { id: 1, value: 1.5, min: 0.0, max: 1.0, step: 0.0, jump: 0.0, flags: 0, reserved: 0 }];
+        let bad = [RangeEntry {
+            id: 1,
+            value: 1.5,
+            min: 0.0,
+            max: 1.0,
+            step: 0.0,
+            jump: 0.0,
+            flags: 0,
+            reserved: 0,
+        }];
         let r = unsafe { commit_ranges(&mut tree, &runs, &images, &tx2.raw(), &bad) };
         assert_eq!(r.err(), Some(E_BAD_ARG));
         assert_eq!(tree.version, 1);
@@ -1208,14 +1610,34 @@ mod tests {
                 if !used.insert(id) && rng.below(30) != 0 {
                     continue;
                 }
-                let mut parent = if rng.below(3) == 0 { 0 } else { 1 + rng.below(40) };
+                let mut parent = if rng.below(3) == 0 {
+                    0
+                } else {
+                    1 + rng.below(40)
+                };
                 if rng.below(50) == 0 {
                     parent = id; // self parent: must be refused
                 }
-                let label = if rng.below(2) == 0 { Some(format!("n{id}-{}", rng.below(5))) } else { None };
-                let run_id = if label.is_some() && rng.below(3) != 0 { 1000 + id * 2 + rng.below(2) } else { 0 };
+                let label = if rng.below(2) == 0 {
+                    Some(format!("n{id}-{}", rng.below(5)))
+                } else {
+                    None
+                };
+                let run_id = if label.is_some() && rng.below(3) != 0 {
+                    1000 + id * 2 + rng.below(2)
+                } else {
+                    0
+                };
                 let text_run = if rng.below(4) == 0 { handle } else { 0 };
-                tx.node(id, parent, rng.below(5) as u32, rng.below(100) as f32, label.as_deref(), run_id, text_run);
+                tx.node(
+                    id,
+                    parent,
+                    rng.below(5) as u32,
+                    rng.below(100) as f32,
+                    label.as_deref(),
+                    run_id,
+                    text_run,
+                );
             }
             for _ in 0..rng.below(4) {
                 tx.removes.push(1 + rng.below(45));
@@ -1224,7 +1646,12 @@ mod tests {
                 tx.focus = 1 + rng.below(40);
             }
             if rng.below(70) == 0 {
-                tx.nodes.push(tx.nodes.first().copied().unwrap_or(unsafe { std::mem::zeroed() })); // duplicate id (or id 0)
+                tx.nodes.push(
+                    tx.nodes
+                        .first()
+                        .copied()
+                        .unwrap_or(unsafe { std::mem::zeroed() }),
+                ); // duplicate id (or id 0)
             }
             let raw = tx.raw();
             let want = unsafe { reference_commit(&reference, ref_version, &runs, &images, &raw) };
@@ -1235,20 +1662,35 @@ mod tests {
                     accepted += 1;
                     reference = table.clone();
                     ref_version = raw.version;
-                    assert_eq!(digest(&tree.nodes), digest(&reference), "table after step {step}");
+                    assert_eq!(
+                        digest(&tree.nodes),
+                        digest(&reference),
+                        "table after step {step}"
+                    );
                     assert_eq!(&tree.order, order, "paint order after step {step}");
                     assert_eq!(tree.version, raw.version);
-                    assert_eq!(ax.nodes.len(), tree.nodes.values().filter(|n| n.sem.is_some()).count());
+                    assert_eq!(
+                        ax.nodes.len(),
+                        tree.nodes.values().filter(|n| n.sem.is_some()).count()
+                    );
                 }
                 (Err(_), Err(_)) => {
                     // Both refuse. (With several faults in one transaction the reference reports whichever its hash-order
                     // walk meets first, so the status codes are only comparable for a single fault.)
                     refused += 1;
-                    assert_eq!(digest(&tree.nodes), before, "refused commit changed the table at step {step}");
+                    assert_eq!(
+                        digest(&tree.nodes),
+                        before,
+                        "refused commit changed the table at step {step}"
+                    );
                     assert_eq!(digest(&tree.nodes), digest(&reference));
                     assert_eq!(tree.version, ref_version);
                 }
-                (a, b) => panic!("step {step}: reference {:?} vs incremental {:?}", a.as_ref().map(|_| ()), b.as_ref().map(|_| ())),
+                (a, b) => panic!(
+                    "step {step}: reference {:?} vs incremental {:?}",
+                    a.as_ref().map(|_| ()),
+                    b.as_ref().map(|_| ())
+                ),
             }
             // The indexes stay what a rebuild would give.
             let mut check = Tree::default();
@@ -1256,14 +1698,28 @@ mod tests {
             check.rebuild_indexes();
             assert_eq!(tree.ids, check.ids, "id set after step {step}");
             let norm = |k: &HashMap<u64, Vec<u64>>| {
-                let mut v: Vec<(u64, Vec<u64>)> = k.iter().map(|(a, b)| { let mut b = b.clone(); b.sort(); (*a, b) }).collect();
+                let mut v: Vec<(u64, Vec<u64>)> = k
+                    .iter()
+                    .map(|(a, b)| {
+                        let mut b = b.clone();
+                        b.sort();
+                        (*a, b)
+                    })
+                    .collect();
                 v.sort();
                 v
             };
-            assert_eq!(norm(&tree.kids), norm(&check.kids), "children index after step {step}");
+            assert_eq!(
+                norm(&tree.kids),
+                norm(&check.kids),
+                "children index after step {step}"
+            );
         }
         eprintln!("incremental_commit_matches_reference: accepted={accepted} refused={refused}");
-        assert!(accepted > 50 && refused > 50, "the generator should exercise both outcomes");
+        assert!(
+            accepted > 50 && refused > 50,
+            "the generator should exercise both outcomes"
+        );
     }
 
     /// 200-row list: 600 nodes in the table, every commit moves all of them (a scroll tick). Prints the cost of the
@@ -1277,14 +1733,24 @@ mod tests {
         let build = |version: u64, shift: f32| {
             let mut tx = Tx::new(version);
             for i in 0..600u64 {
-                tx.node(1 + i, 0, i as u32, shift + i as f32, Some(&format!("row {i} detail text of some length")), (1 << 40) + i, handle);
+                tx.node(
+                    1 + i,
+                    0,
+                    i as u32,
+                    shift + i as f32,
+                    Some(&format!("row {i} detail text of some length")),
+                    (1 << 40) + i,
+                    handle,
+                );
             }
             tx
         };
         let first = build(1, 0.0);
         unsafe {
             commit(&mut tree, &runs, &images, &first.raw()).unwrap();
-            reference = reference_commit(&reference, 0, &runs, &images, &first.raw()).unwrap().0;
+            reference = reference_commit(&reference, 0, &runs, &images, &first.raw())
+                .unwrap()
+                .0;
         }
         let iters = 300u64;
         let mut ref_ns = 0u128;
@@ -1320,7 +1786,13 @@ mod tests {
             let ups = unsafe { slice_of(raw.upserts, raw.upsert_count).unwrap() };
             let prims = unsafe { slice_of(raw.primitives, raw.primitive_count).unwrap() };
             for n in ups {
-                let _ = unsafe { convert_prims(&prims[n.prim_offset as usize..(n.prim_offset + n.prim_count) as usize], &runs, &images) };
+                let _ = unsafe {
+                    convert_prims(
+                        &prims[n.prim_offset as usize..(n.prim_offset + n.prim_count) as usize],
+                        &runs,
+                        &images,
+                    )
+                };
                 let _ = unsafe { convert_sem(&n.semantic, None) };
             }
             convert_ns += t2.elapsed().as_nanos();
