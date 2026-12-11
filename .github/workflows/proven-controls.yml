@@ -4,16 +4,6 @@
 name: proven-controls
 
 on:
-  push:
-    paths:
-      - "factory/tools/proven-controls/**"
-      - "factory/pipeline/consolidation/**"
-      - "factory/pipeline/closure/**"
-      - "factory/pipeline/**/Witness.swift"
-      - "factory/registry/manifest.json"
-      - "docs/sr1-status.md"
-      - "docs/proven-controls.json"
-      - ".github/workflows/proven-controls.yml"
   pull_request:
     paths:
       - "factory/tools/proven-controls/**"

@@ -4,15 +4,6 @@
 name: swift-host-tests
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "packages/SwiftRightHost/**"
-      - "packages/SwiftRightBridge/**"
-      - "probes/sr0-s/fresh-runtime/**"
-      - "factory/tools/**"
-      - "factory/tests/**"
-      - ".github/workflows/swift-host-tests.yml"
   workflow_dispatch:
 
 permissions:

@@ -7,11 +7,6 @@
 name: render-windows
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "render/**"
-      - ".github/workflows/render-windows.yml"
   workflow_dispatch:
 
 permissions:

@@ -1,35 +1,46 @@
 {
-  "ci": {
-    "workflow": "ci.yml",
-    "ref": "master"
-  },
   "checks": [
     {
-      "id": "fmt-render",
-      "cmd": "cargo fmt --all -- --check",
+      "id": "fmt-render-swiftright-render",
       "dir": "render/swiftright-render",
       "reads": [
-        "render/swiftright-render"
-      ]
+        "render/swiftright-render",
+        "rust-toolchain.toml"
+      ],
+      "cmd": "cargo fmt --all -- --check"
+    },
+    {
+      "id": "lock-render-swiftright-render",
+      "dir": "render/swiftright-render",
+      "reads": [
+        "render/swiftright-render/Cargo.lock",
+        "render/swiftright-render/Cargo.toml"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
     }
   ],
   "workspaces": [
     {
-      "id": "render",
+      "id": "render-swiftright-render",
       "dir": "render/swiftright-render",
       "reads": [
-        "render/swiftright-render"
+        "render/swiftright-render",
+        "rust-toolchain.toml"
       ],
       "b": [
-        {
-          "cmd": "cargo check --workspace --locked --release"
-        }
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
+        "cargo test --workspace --locked --release --no-run --lib --bins --tests"
       ],
       "build": [
-        {
-          "cmd": "cargo build --workspace --locked --release"
-        }
+        "cargo build --workspace --locked --release"
+      ],
+      "tests": [
+        "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"
       ]
     }
-  ]
+  ],
+  "ci": {
+    "workflow": "ci.yml",
+    "ref": "master"
+  }
 }

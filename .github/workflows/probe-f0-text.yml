@@ -5,11 +5,6 @@
 name: probe-f0-text
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "probes/f0-text-facts/**"
-      - ".github/workflows/probe-f0-text.yml"
   workflow_dispatch:
 
 permissions:
