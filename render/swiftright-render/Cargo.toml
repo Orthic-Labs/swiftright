@@ -35,7 +35,7 @@ windows-core = "=0.61.2"
 # RightKit's rotating plain-text writer (SWR_FRAME_LOG trace file). Exact pin; default features
 # off so the `http` (ureq) upload stack stays out of the renderer. No tracing or global subscriber:
 # the writer is constructed at the point of use, so nothing is initialised for the host.
-rightkit-logs = { version = "=0.3.0", default-features = false }
+rightkit-logs = { version = "=0.4.5", default-features = false }
 
 # Same version already in Cargo.lock (fontdb). Glyph outlines of the face a run was drawn with, variation axes applied (src/outline.rs,
 # ABI 0.14). Default features (std, variable-fonts, ...) are the ones fontdb already unifies.

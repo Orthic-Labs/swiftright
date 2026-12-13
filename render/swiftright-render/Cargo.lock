@@ -4389,29 +4389,31 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.4.1"
+version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "350a8d206d64762e658a8300412997e200b44b023a98321b63f99eed8b782e85"
+checksum = "5cc709f5494a47a41c47f3771d5d1afaf2546f8a72f2495152acfb8daf20bc8b"
 dependencies = [
  "libc",
  "windows 0.62.2",
+ "zeroize",
 ]
 
 [[package]]
 name = "rightkit-fs"
-version = "0.4.1"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e176344cb4e65a2070178beff8ff6ba956a867013c0e22ef32972dc0b6ef531"
+checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
 dependencies = [
  "libc",
  "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]
 name = "rightkit-logs"
-version = "0.3.0"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6abb112248e0be197f2a067fa5a9bbbeb5ebf819386ed6e741f70167b8936f47"
+checksum = "272fe94f613d65cb3b739de89ce955db63060e32397cf6c06106dfdee2304b41"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
