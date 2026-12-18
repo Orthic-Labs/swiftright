@@ -25,6 +25,18 @@ jobs:
             probes/sr0-s/fresh-runtime
           sparse-checkout-cone-mode: true
           fetch-depth: 1
+      # SwiftPM's build folders, so an unchanged module is not recompiled. Keyed per run, restored from the newest of the
+      # same OS and manifests; a stale restore only recompiles what changed.
+      - name: Restore the SwiftPM build folders
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: swiftpm-macos-xcode27-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            swiftpm-macos-xcode27-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-
+            swiftpm-macos-xcode27-
       - name: Toolchain
         run: swift --version
       - name: swift test (SwiftRightHost, macOS)
@@ -81,6 +93,18 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $swift.DirectoryName
           if ($runtime) { Add-Content -Path $env:GITHUB_PATH -Value $runtime }
           & $swift.FullName --version
+      # SwiftPM's build folders, so an unchanged module is not recompiled. Keyed per run, restored from the newest of the
+      # same OS and manifests; a stale restore only recompiles what changed.
+      - name: Restore the SwiftPM build folders
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            packages/SwiftRightHost/.build
+            probes/sr0-s/fresh-runtime/.build
+          key: swiftpm-windows-swift640-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            swiftpm-windows-swift640-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-
+            swiftpm-windows-swift640-
       - name: Toolchain
         run: swift --version
       - name: swift test (SwiftRightHost, Windows)
