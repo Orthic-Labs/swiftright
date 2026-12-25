@@ -6,7 +6,7 @@
 
 **Status: NOT FROZEN (v1.0-rc).** Done: all tuple 11 receipts; cross-compare 16/16 on tuple 11 (`cf37a63c`: 0 unallowed diffs, scoped allowances F2 P1, F3 List P2, F6 C11, F9 P6; 3 runs per side per config); R6 (mac-oracle); the F6 rule (C9, C11); the performance bar (C10, analyzer updated); contract text C1-C11 applied. **What still blocks the freeze, exactly (section 4 has the table):**
 
-1. Adrian's sign-offs: R5 W08 as a known limitation (three measured user recoveries, section 6 item 5); the retry-cap overruns after the 9 October resume (`docs/sr0-retry-ledger.md`); the 3-run vs 20-run cross-compare deviation (recorded in `CONTRACT.md` section 3, not a pass of the 20-run rule); the freeze itself.
+1. Sign-offs by a second agent (OD-45): R5 W08 as a known limitation (three measured user recoveries, section 6 item 5); the retry-cap overruns after the 9 October resume (`docs/sr0-retry-ledger.md`); the 3-run vs 20-run cross-compare deviation (recorded in `CONTRACT.md` section 3, not a pass of the 20-run rule); the freeze itself.
 2. Narrator speech content: a person listening at the Dell, about 2 min (Adrian).
 3. Unproven recorder items R5 (F5 initial window size), R6 (F7 IME stimulus chunking), R8 (F9 late results): prove them or accept them as limitations.
 4. Selection highlight is not painted (caret only; SR1): accepted as a limitation or repaired (section 6 item 11).
@@ -139,7 +139,7 @@ Open. The freeze stays NOT FROZEN until every row below is closed or accepted by
 | 1 | R5 W08 decision | R5 | OPEN, Adrian: accept as a known limitation (three measured user recoveries, section 6 item 5) or repair and rerun. A new Windows build needs a renewed certificate first (expires 2026-10-12 05:16:54 Dell local) |
 | 2 | Retry-cap overruns after the 9 October resume | R11 | OPEN, Adrian: record accept or resume (`docs/sr0-retry-ledger.md`) |
 | 3 | 3-run vs 20-run deviation: the tuple 11 cross-compare used 3 runs per side per config; the contract's requirement stays 20 | R6 | OPEN, Adrian: accept the deviation (recorded explicitly in `CONTRACT.md` section 3) or require 20 |
-| 4 | The freeze itself | R11 | OPEN, Adrian's sign-off |
+| 4 | The freeze itself | R11 | OPEN, a second agent's sign-off (OD-45) |
 | 5 | Narrator speech content | R9 | OPEN, user-dependent: a person listening at the Dell, about 2 min |
 | 6 | Unproven recorder items R5 (F5 initial window size), R6 (F7 IME stimulus chunking), R8 (F9 late results) | R6 | OPEN: prove (a Mac fixture variant) or accept as limitations |
 | 7 | Selection highlight not painted (caret only) | SR1 | OPEN: accept as a limitation (section 6 item 11) or repair |

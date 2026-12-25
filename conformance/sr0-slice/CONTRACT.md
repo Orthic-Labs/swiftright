@@ -1,6 +1,6 @@
 # SR0 slice contract (SR0-C)
 
-Status: **v1.0-rc (release candidate), 11 October 2026. NOT FROZEN.** The freeze itself is Adrian's sign-off; blockers and the evidence base are in `docs/sr0-freeze-slice-contract-v1.md` (sections 4 and 6). Bound to snapshot tuple 11 (`docs/sr0-snapshot.md` §2e): ABI 0.6 freeze candidate = header at `862997c`, renderer `E280F4A9FD9ECA0A7B2657F72F8C322A537CEE7B4C85999F6CBF7EB1F39CCC93`. After freeze, changes need a documented contract revision and a rerun of both seeds (architecture §11); the fork seed is early-disqualified, so a rerun means the fresh runtime.
+Status: **v1.0-rc (release candidate), 11 October 2026. NOT FROZEN.** The freeze itself is a second agent's sign-off (OD-45); blockers and the evidence base are in `docs/sr0-freeze-slice-contract-v1.md` (sections 4 and 6). Bound to snapshot tuple 11 (`docs/sr0-snapshot.md` §2e): ABI 0.6 freeze candidate = header at `862997c`, renderer `E280F4A9FD9ECA0A7B2657F72F8C322A537CEE7B4C85999F6CBF7EB1F39CCC93`. After freeze, changes need a documented contract revision and a rerun of both seeds (architecture §11); the fork seed is early-disqualified, so a rerun means the fresh runtime.
 
 Change log:
 - v0.1 (9 Oct 2026): draft.
