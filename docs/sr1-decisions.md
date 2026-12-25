@@ -135,7 +135,7 @@ Source: `docs/foundations-images-fonts.md` "Choices for Adrian". Each default be
 G40. **Body size (overridable).** Default: 13 DIP, point-for-point with the Mac and with Mac line metrics (F1 table), instead of the 12 DIP Windows message font. Reopens F2 and the rebaselined decision 12/14/16/19 text cases if overridden.
 G41. **Condensed and expanded widths (overridable).** Default: standard width, reported as adapted (also the hub's G14 display-font fallback). Alternatives: Bahnschrift's width axis, or a bundled open-licensed variable font with a width axis. Reopens F2/F4.
 G42. **Windows 10 (overridable).** Default: Windows 11 is the qualified target; Windows 10 gets only the static-Segoe mapping, unqualified. Making Windows 10 a target adds F7 and a real Windows 10 host.
-G43. **Image decoding owner (overridable).** Default: SwiftRight owns image decoding (WIC on Windows, ImageIO on the Mac, behind `SwiftRightImageIO`). No RightKit owner exists; creating one needs Adrian's approval of a RightKit change.
+G43. **Image decoding owner (overridable).** Default: SwiftRight owns image decoding (WIC on Windows, ImageIO on the Mac, behind `SwiftRightImageIO`). No RightKit owner exists; creating one is a RightKit change the agent makes (OD-45).
 G44. **Tanker (overridable).** Default: not bundled; licence unconfirmed. The hub display font falls back to the F2 system mapping at standard width.
 
 ## 2026-10-15: wave 0 lane F1, the Mac font metric table (`factory/tools/font-metrics`; decisions G20-G29)
