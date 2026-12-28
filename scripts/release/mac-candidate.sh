@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # macOS arm64 unsigned release candidate for SliceApp (right-git release-candidate lane, runs on the mac runner).
-#   build  swift build -c release, assemble dist/mac/SliceApp.app (no signing), build the UDZO DMG headless (right-release dmg build)
+#   build  swift build -c release, assemble dist/mac/SliceApp.app (no signing), build the UDZO DMG headless (hdiutil)
 #   check  hdiutil verify, mount read-only, check the app bundle structure, Mach-O arch, Info.plist identity, and that nothing is signed
 # Nothing here signs or notarizes. Developer ID signing and notarization belong to the macos-sign job (protected `release`
 # environment secrets), which is not provisioned yet.
@@ -10,20 +10,18 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 app_dir="$repo/examples/SliceApp"
 out_root="${RIGHT_GIT_ARTIFACT_ROOT:?RIGHT_GIT_ARTIFACT_ROOT is not set}"
 dest="$out_root/sliceapp/macos/arm64"
-rr="$repo/node_modules/@rightkit/release/cli/right-release.mjs"
 dmg="$app_dir/dist/mac/SliceApp_0.1.0_arm64.dmg"
 app="$app_dir/dist/mac/SliceApp.app"
 
 case "$action" in
   build)
-    [[ -f "$rr" ]] || { echo "::error::right-release not installed at $rr (pnpm install at the repository root)"; exit 1; }
     cd "$app_dir"
     xcodebuild -version || true
     swift --version
-    swift build -c release
-    node "$rr" swift-package mac-app --config swift-package.json
-    node "$rr" dmg build --app "$app" --out "$dmg" --volname SliceApp --background Mac/dmg/background.tiff \
-      --icon-size 128 --app-position 158,231 --applications-position 492,231 --window 660,400
+    sh scripts/prepackage-mac.sh
+    stage="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sliceapp-stage-XXXXXX")"
+    ditto "$app" "$stage/SliceApp.app"
+    hdiutil create -fs HFS+ -format UDZO -volname SliceApp -srcfolder "$stage" -ov "$dmg"
     mkdir -p "$dest"
     cp "$dmg" "$dest/"
     swift_version="$(swift --version 2>&1 | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))')"
@@ -48,15 +46,10 @@ JSON
     [[ "$expected" == "$actual" ]] || { echo "::error::DMG sha256 $actual differs from build identity $expected"; exit 1; }
     hdiutil verify "$cand"
     mnt="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sliceapp-dmg-XXXXXX")"
-    # Bounded detach (retry, then -force) owned by RightKit hdiutil-detach.mjs; attach stays a raw call (no RightKit attach helper).
+    # Spotlight can hold a new volume for a moment.
     cleanup() {
-      MOUNT="$mnt" RK_RELEASE="$repo/node_modules/@rightkit/release" node --input-type=module -e '
-        import { spawnSync } from "node:child_process";
-        import { pathToFileURL } from "node:url";
-        const { detachWithRetrySync } = await import(pathToFileURL(process.env.RK_RELEASE + "/hdiutil-detach.mjs").href);
-        const r = detachWithRetrySync({ mount: process.env.MOUNT, detach: (args) => spawnSync("hdiutil", args, { encoding: "utf8" }), log: (e) => console.error(JSON.stringify(e)) });
-        process.exit(r.ok ? 0 : 1);
-      ' >/dev/null 2>&1 || true
+      for attempt in 1 2 3 4 5; do hdiutil detach "$mnt" >/dev/null 2>&1 && return 0; sleep 1; done
+      hdiutil detach "$mnt" -force >/dev/null
     }
     trap cleanup EXIT
     hdiutil attach "$cand" -readonly -nobrowse -noautoopen -mountpoint "$mnt"

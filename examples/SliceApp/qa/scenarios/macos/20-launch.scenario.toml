@@ -1,4 +1,4 @@
-# Release floor `smoke.launch` (mapped to this check name by right-release.config.mjs qa.checks), macOS. The app runs ONLY inside a
+# Release floor `smoke.launch`, macOS. The app runs ONLY inside a
 # disposable Tart VM (qa/drive-mac.sh clones the base VM, runs it headless, deletes it afterwards): launch, a visible window
 # (CGWindowList), the seed rows persisted (the ready signal), quit on request with no crash report.
 name = "app.launch"

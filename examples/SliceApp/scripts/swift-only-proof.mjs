@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Swift-only-edit proof for SliceApp (F1/R2). Shows that a Swift-only change between the old (0.1.0) and new (0.1.1)
-// package left the renderer untouched and compiled no Rust. File checks only; needs the SliceApp node_modules (@rightkit/release, zip reader).
+// package left the renderer untouched and compiled no Rust. File checks only; needs a tar that reads zips (macOS and Windows have one).
 //
 //   node swift-only-proof.mjs --old-seal <msix-seal.json> --new-seal <msix-seal.json> \
 //        --old-commit <sha> --new-commit <sha> --repo <clone dir> --build-log <old.log> --build-log <new.log> \
@@ -21,7 +21,6 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readZipEntry } from "@rightkit/release/msix-signer.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -73,10 +72,11 @@ export function authenticodeDigest(buf) {
 }
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");
-// Entries are read through RightKit readZipEntry; its 4 MiB default cap is lifted because SwiftRight PEs exceed it.
+// An MSIX is a zip, which bsdtar reads. On Windows, Git's tar can be first on PATH, and it reads none.
+const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot, "System32", "tar.exe") : "tar";
 const MAX_ENTRY_BYTES = 512 * 1024 * 1024;
 const payload = (seal, msix) => new Map(JSON.parse(readFileSync(seal, "utf8")).payload.map((e) => {
-  const buf = msix ? readZipEntry(msix, e.name, { maxBytes: MAX_ENTRY_BYTES }) : null;
+  const buf = msix ? execFileSync(TAR, ["-xOf", msix, e.name], { maxBuffer: MAX_ENTRY_BYTES }) : null;
   if (!buf) return [e.name.toLowerCase(), e.sha256.toLowerCase()];
   const ac = authenticodeDigest(buf);
   return [e.name.toLowerCase(), ac ? `authenticode:${ac}` : sha(buf)];

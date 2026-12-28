@@ -1,4 +1,4 @@
-# rightkit-qa config for SliceApp: the QA plan behind `right-release qa` (release gate, @rightkit/release >= 0.2.144).
+# rightkit-qa config for SliceApp.
 #
 # SliceApp is a native Swift app, so the runner's Tauri-only `ui` target (in-app rightkit-control server + webview) does not
 # apply. Every scenario uses the `engine` target instead: one `cli` step runs a per-platform DRIVER, the driver launches and
@@ -8,8 +8,7 @@
 #   Windows: powershell.exe qa\drive-windows.ps1 <case>   (UIA only: window-targeted, never SendInput)
 #   macOS:   qa/drive-mac.sh <case>                       (never launches the app on the host; GUI work runs in a Tart VM)
 #
-# Scenario files are chosen per platform by right-release.config.mjs (`qa.args`), so the paths below are only used by
-# `rightkit-qa doctor|list` and for ad-hoc runs. Run from this directory (the Windows scenarios use cwd-relative paths):
+# Scenario files are in qa/scenarios/<platform>. Run from this directory (the Windows scenarios use cwd-relative paths):
 #   rightkit-qa doctor --config rightkit-qa.toml
 #   rightkit-qa run --config rightkit-qa.toml qa/dev/selfcheck-windows.scenario.toml     (no window, no build)
 app = "sliceapp"

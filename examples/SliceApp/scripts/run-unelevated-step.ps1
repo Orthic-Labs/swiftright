@@ -1,7 +1,7 @@
 # Runs ONE command as the logged-in Dell user in a NON-ELEVATED context (RightKit's ownership gate refuses an elevated token,
 # and an SSH session is a High-integrity admin token). Registers a one-shot Interactive/Limited hidden scheduled task, waits for
 # it, copies its log, unregisters it. Needs an interactive logon (the console session); nothing is shown on the desktop.
-# Used for `right-release build --platform win` (RESULT-R2.md) and for starting the Windows Sandbox (R5, needs the desktop).
+# Used for the R2 build (RESULT-R2.md) and for starting the Windows Sandbox (R5, needs the desktop).
 #   win "powershell -NoProfile -ExecutionPolicy Bypass -File D:\Claude\sr0-r5\run-unelevated-step.ps1 -Log <file> -WorkDir <dir> -Cmd '<powershell command>' [-TimeoutMin 60]"
 # The log's first line records `elevated=False` when the gate will accept the run; `EXIT=<code>` is the last line.
 param(

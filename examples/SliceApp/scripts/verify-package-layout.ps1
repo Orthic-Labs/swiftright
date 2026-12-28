@@ -8,7 +8,7 @@
 #      Authenticode digest does not (it equals the unsigned stage DLL's, and what signtool reports). Falls back to raw
 #      sha256 only if the pin has no authenticodeSha256. Non-PE files are never compared here.
 #   3. Every shipped closure entry the pin names (VCRUNTIME140.dll) sits beside it.
-#   (The GUI-subsystem check moved to @rightkit/release 0.2.145 stage: swift-package.json windows.subsystem "gui".)
+#   (`right-package msix` refuses a program that is not GUI subsystem.)
 #   5. The loader's default name literal in packages\SwiftRightBridge ...\Loader.swift equals the pin's file name, so no
 #      environment variable or PATH entry is needed (checked only when the source tree is present).
 # Installed mode also (no GUI, no app launch):

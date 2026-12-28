@@ -1,6 +1,6 @@
 # Builds SliceApp.exe on Windows, verifies the embedded manifest with mt.exe, derives the Swift runtime DLL
 # inventory from the import closure with dumpbin /dependents, and copies the verified exe to the fixed path
-# that swift-package.json names (.build\payload\SliceApp.exe). It never launches the app.
+# (.build\payload\SliceApp.exe). It never launches the app.
 #
 # Root: the repository root two levels above examples\SliceApp (repo checkout or staging copy alike), unless
 # -Base is given. Dependencies resolve by path: probes\sr0-s\fresh-runtime and packages\SwiftRightBridge.
@@ -31,8 +31,7 @@ Set-Location $app
 # ComCtl v6 and PerMonitorV2 come from the manifest file, embedded by the linker.
 # GUI subsystem: the packaged exe must not open a console window. /SUBSYSTEM:WINDOWS alone makes the linker look for WinMain;
 # Swift's @main emits C `main`, so /ENTRY:mainCRTStartup keeps the CRT startup that calls it. Consumer link flags, not manifest
-# flags (no unsafeFlags in Package.swift). @rightkit/release >= 0.2.145 checks the PE subsystem at stage (swift-package.json
-# windows.subsystem "gui", SWIFT_STAGE_SUBSYSTEM). Windows/WindowsLog.swift sends stdout/stderr to a log file when no handle is attached.
+# flags (no unsafeFlags in Package.swift). `right-package msix` refuses a console program. Windows/WindowsLog.swift sends stdout/stderr to a log file when no handle is attached.
 & swift build -c release --scratch-path $scratch '-Xlinker' '/MANIFEST:EMBED' '-Xlinker' "/MANIFESTINPUT:$manifest" '-Xlinker' '/SUBSYSTEM:WINDOWS' '-Xlinker' '/ENTRY:mainCRTStartup'
 "swift build exit=$LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) { throw "swift build failed (exit $LASTEXITCODE); nothing verified or copied" }
@@ -95,7 +94,7 @@ $systemDlls.Keys | Sort-Object | ForEach-Object { "  $_" }
 $unresolved.Keys | Sort-Object | ForEach-Object { "  $_ (needed by $($unresolved[$_]))" }
 if ($unresolved.Count -gt 0) { throw 'unresolved import dependencies (see list above)' }
 
-# Fixed payload path for the release stage (swift-package.json windows.exe).
+# Fixed payload path for the release stage.
 New-Item -ItemType Directory -Force $payload | Out-Null
 Copy-Item $exe (Join-Path $payload 'SliceApp.exe') -Force
 "payload=$(Join-Path $payload 'SliceApp.exe') sha256=$((Get-FileHash (Join-Path $payload 'SliceApp.exe') -Algorithm SHA256).Hash)"

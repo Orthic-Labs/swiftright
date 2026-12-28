@@ -1,0 +1,26 @@
+{
+  "name": "OrthicLabs.SliceApp",
+  "publisher": "CN=Damned Ventures LLC, O=Damned Ventures LLC, L=new york, S=New York, C=US",
+  "publisherDisplayName": "Orthic Labs",
+  "displayName": "SliceApp",
+  "description": "SwiftRight packaging example: shared editor screen on macOS and Windows.",
+  "version": "0.1.0.0",
+  "architecture": "x64",
+  "executable": "SliceApp.exe",
+  "minWindows": "10.0.19041.0",
+  "maxWindowsTested": "10.0.26100.0",
+  "fileSystemWrite": "disabled",
+  "registryWrite": "enabled",
+  "assets": {
+    "storeLogo": "Windows/Assets/StoreLogo.png",
+    "square150": "Windows/Assets/Square150x150Logo.png",
+    "square44": "Windows/Assets/Square44x44Logo.png"
+  },
+  "searchDirs": ["${SWIFT_RUNTIME_BIN}"],
+  "systemDlls": ["icuuc.dll"],
+  "appInstaller": {
+    "uri": "https://TODO-R2-PUBLIC-HOST.invalid/sliceapp/windows/SliceApp.appinstaller",
+    "msixUri": "https://TODO-R2-PUBLIC-HOST.invalid/sliceapp/installers/windows/versions/0.1.0.0/SliceApp_0.1.0.0_x64.msix",
+    "hoursBetweenUpdateChecks": 8
+  }
+}

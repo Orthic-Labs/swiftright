@@ -13,10 +13,8 @@ function Edit([string]$rel, [string]$find, [string]$repl) {
     [IO.File]::WriteAllText($p, $t.Replace($find, $repl), $enc)
 }
 Edit 'package.json' ('"version": "' + $From + '"') ('"version": "' + $To + '"')
-Edit 'swift-package.json' ('"version": "' + $From + '"') ('"version": "' + $To + '"')
-Edit 'swift-package.json' ('"msixVersion": "' + $From + '.0"') ('"msixVersion": "' + $To + '.0"')
-Edit 'right-release.config.mjs' ('const VERSION = "' + $From + '";') ('const VERSION = "' + $To + '";')
-Edit 'right-release.config.mjs' ('const MSIX_VERSION = "' + $From + '.0";') ('const MSIX_VERSION = "' + $To + '.0";')
+Edit 'right-msix.json' ('"version": "' + $From + '.0"') ('"version": "' + $To + '.0"')
+Edit 'right-msix.json' ('/versions/' + $From + '.0/SliceApp_' + $From + '.0_x64.msix') ('/versions/' + $To + '.0/SliceApp_' + $To + '.0_x64.msix')
 Edit 'Windows\SliceApp.manifest' ('name="Orthic.SliceApp" version="' + $From + '.0"') ('name="Orthic.SliceApp" version="' + $To + '.0"')
 Edit 'Sources\SliceApp\Windows\WindowsBootstrap.swift' 'print("SLICE_RUN_ERROR: \(error)")' ('print("SLICE_RUN_ERROR (' + $To + '): \(error)")')
 "bumped $From -> $To in $AppDir"

@@ -13,7 +13,6 @@
 #   bash mac-clean-run.sh --allowlist ~/clean-machine-allow.txt \
 #     --old-dmg <path> --old-sha sha256:<64 hex> --old-version 0.1.0 \
 #     --new-dmg <path> --new-sha sha256:<64 hex> --new-version 0.1.1 \
-#     --node-bin <path> --right-release-cli <path> --interrupt-script <path> \
 #     [--profile automated] [--receipts DIR] [--run-id ID] [--app-dir DIR] [--app-name SliceApp.app] [--bundle-id ID] \
 #     [--allow-same-dmg]
 #   bash mac-clean-run.sh --profile window-server --allowlist ~/clean-machine-allow.txt \
@@ -39,9 +38,7 @@
 #     prompt and an unattended run cannot answer it (R7 final answered it over VNC; that path is not automated here).
 #     Direct exec still makes Gatekeeper evaluate the quarantined app (syspolicyd "GK eval", counted per launch). Outside
 #     a VM neither open nor osascript is used (workspace rule).
-#   * M08 runs R7's interrupt method: scripts/interrupt-mac-install.sh with its hook against the REAL
-#     `right-release install-app --recover` (host node binary and the pinned @rightkit/release copied into the guest),
-#     modes copy, swap and swap-term, each recorded. It needs --node-bin, --right-release-cli and --interrupt-script.
+#   * M08 is not implemented: no installer of ours exists to interrupt since RightKit deleted its Node release tool.
 #   * M11 cannot be a screenshot taken by the harness: screencapture is denied by TCC Screen Recording in the guest (tccd:
 #     kTCCServiceScreenCapture does not allow prompting), and granting it is a system setting. Two honest options:
 #     window-server (automated, weaker: the window server reports an on-screen layer-0 window of the app process, bounds and
@@ -81,7 +78,6 @@ APP_DIR="$HOME/Applications"
 APP_NAME="SliceApp.app"
 BUNDLE_ID="dev.orthic.sliceapp"
 DATA_DIR="$HOME/Library/Application Support/SliceApp"
-NODE_BIN=""; RR_CLI=""; INTERRUPT_SCRIPT=""
 EVIDENCE=""; OBSERVER=""; NOTE=""
 ALLOW_SAME=0
 PLAN_ONLY=0
@@ -106,9 +102,6 @@ while [ $# -gt 0 ]; do
     --app-name) APP_NAME="$2"; shift 2 ;;
     --bundle-id) BUNDLE_ID="$2"; shift 2 ;;
     --data-dir) DATA_DIR="$2"; shift 2 ;;
-    --node-bin) NODE_BIN="$2"; shift 2 ;;
-    --right-release-cli) RR_CLI="$2"; shift 2 ;;
-    --interrupt-script) INTERRUPT_SCRIPT="$2"; shift 2 ;;
     --evidence) EVIDENCE="$2"; shift 2 ;;
     --observer) OBSERVER="$2"; shift 2 ;;
     --note) NOTE="$2"; shift 2 ;;
@@ -181,7 +174,6 @@ if [ "$PROFILE" = automated ]; then
   [ -f "$OLD_DMG" ] || die "old DMG not found: $OLD_DMG"
   [ -f "$NEW_DMG" ] || die "new DMG not found: $NEW_DMG"
   [ "$SAME_DMG" -eq 1 ] || [ "$OLD_VERSION" != "$NEW_VERSION" ] || die "--old-version equals --new-version: not an upgrade (--allow-same-dmg for a dry run)"
-  case "$NODE_BIN$RR_CLI$INTERRUPT_SCRIPT" in *[[:space:]]*) die "--node-bin, --right-release-cli and --interrupt-script must not contain whitespace" ;; esac
 elif [ "$PROFILE" = window-server ]; then
   [ -n "$OLD_DMG" ] && [ -f "$OLD_DMG" ] || die "--profile window-server needs --old-dmg (an existing file)"
   [ -n "$OLD_VERSION" ] || die "--profile window-server needs --old-version"
@@ -721,45 +713,10 @@ else
   check_finish fail true "$gate_rc" "gate accepted corrupt bundle, no byte was flipped, or installed bundle changed"
 fi
 
-# M08: interrupted install, R7's method: interrupt-mac-install.sh + hook against the REAL right-release install-app
-# (the pinned @rightkit/release and the host's node binary copied into the guest), into a scratch destination under
-# $WORK, never into $APP_DIR. Modes: copy (SIGKILL while ditto copies into staging), swap (SIGKILL between the two swap
-# renames), swap-term (SIGTERM at the same point; the signal handler must roll back). Each mode: install old, launch,
-# interrupt the upgrade to new, check, `install-app --recover`, check, uninterrupted install. Exit 0 of the script =
-# every expectation held; 3 = the interruption did not fire (recorded as a failure).
-check_begin M08-interrupted-install "Interrupted install at copy/swap boundaries (real right-release install-app --recover)"
-stop_app
-m08_ok=1; m08_why=""
-if [ -z "$NODE_BIN" ] || [ -z "$RR_CLI" ] || [ -z "$INTERRUPT_SCRIPT" ]; then
-  check_finish fail true - "--node-bin, --right-release-cli and --interrupt-script are required for M08"
-elif [ ! -x "$NODE_BIN" ] || [ ! -f "$RR_CLI" ] || [ ! -f "$INTERRUPT_SCRIPT" ] || [ ! -f "$(dirname "$INTERRUPT_SCRIPT")/interrupt-mac-install-hook.mjs" ]; then
-  check_finish fail true - "node binary, right-release CLI, interrupt script or its hook not found"
-elif [ "$(sha_of "$OLD_DL")" != "$OLD_SHA" ] || [ "$(sha_of "$NEW_DL")" != "$NEW_SHA" ]; then
-  check_finish fail true - "delivered DMG copies no longer match the seal"
-else
-  art node_bin "$NODE_BIN"; art right_release_cli "$RR_CLI"
-  art interrupt_script "$INTERRUPT_SCRIPT"; art interrupt_hook "$(dirname "$INTERRUPT_SCRIPT")/interrupt-mac-install-hook.mjs"
-  obs "node_version" "$("$NODE_BIN" --version 2>&1 | head -1)"
-  rr_pkg="$(dirname "$RR_CLI")/../package.json"
-  obs "right_release_version" "$(perl -MJSON::PP -e 'open(my $f, "<", shift) or exit; local $/; my $d = eval { decode_json(<$f>) }; print $d->{version} // "unknown"' "$rr_pkg" 2>/dev/null)"
-  for mode in copy swap swap-term; do
-    key="${mode//-/_}"; log="$WORK/logs/m08-$mode.log"; mkdir -p "$WORK/tmp-m08-$mode"
-    ( cd "$WORK" && TMPDIR="$WORK/tmp-m08-$mode" SLICEAPP_DATA_DIR="$DATA_DIR" SLICEAPP_LAUNCH=1 RIGHT_RELEASE="$NODE_BIN $RR_CLI" \
-        sh "$INTERRUPT_SCRIPT" --old-dmg "$OLD_DL" --new-dmg "$NEW_DL" --mode "$mode" ) >"$log" 2>&1
-    rc_m=$?
-    n_pass="$(grep -c '^EXPECT PASS' "$log")"; n_fail="$(grep -c '^EXPECT FAIL' "$log")"
-    if grep -q '^hook: .*"fired":true' "$log"; then fired=true; else fired=false; fi
-    obs "${key}_rc" "$rc_m"; obs "${key}_hook_fired" "$fired"
-    obs "${key}_expect_pass" "$n_pass"; obs "${key}_expect_fail" "$n_fail"
-    obs "${key}_post_interrupt" "$(grep -E '^\[post-interrupt\] app ' "$log" | head -1)"
-    obs "${key}_after_recover" "$(grep -E '^OBSERVED: after --recover' "$log" | head -1)"
-    art "m08_log_$key" "$log"
-    if [ "$rc_m" -ne 0 ] || [ "$n_fail" -ne 0 ] || [ "$n_pass" -eq 0 ] || [ "$fired" != true ]; then
-      m08_ok=0; m08_why="$m08_why $mode (rc=$rc_m, expect fail=$n_fail, hook fired=$fired);"
-    fi
-  done
-  if [ "$m08_ok" -eq 1 ]; then check_finish pass true 0 -; else check_finish fail true 1 "interrupted install mode(s) failed:$m08_why"; fi
-fi
+# M08: interrupted install. It interrupted `right-release install-app`, which RightKit deleted with its Node release tool. People install
+# from the DMG, and nothing of ours swaps the app then. The check stays, not passing, until something installs SliceApp again.
+check_begin M08-interrupted-install "Interrupted install at copy/swap boundaries"
+check_finish fail false - "no SwiftRight or RightKit installer exists to interrupt"
 
 # M09: rollback readability (old build reads data written by new build)
 check_begin M09-rollback-readable "Old build reads data written by new build"
