@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RIGHTKIT_COMMIT = "RIGHTKIT_COMMIT_TO_PIN";
+const RIGHTKIT_COMMIT = "e0f8787b7a695a0b887d47be5d0b2bbe2644bb92";
 let built;
 
 function find() {
