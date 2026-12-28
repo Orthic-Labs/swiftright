@@ -1,11 +1,11 @@
 # SliceApp QA driver (Windows). Called from rightkit-qa scenarios (qa\scenarios\windows\*.scenario.toml) as
 #   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File qa\drive-windows.ps1 <selfcheck|build|launch|journey>
-# with the working directory examples\SliceApp (right-release qa runs the runner there).
+# with the working directory examples\SliceApp.
 #
 # Contract: stdout carries exactly ONE JSON object (the step result the scenario asserts on); every log line goes to stderr.
 # Exit code 0 only when result.ok is true. The result always carries `error` (null on success) and `diagnostics`.
 #
-# What it drives: the STAGED payload .build\msix-stage\SliceApp.exe (the flat directory right-release packs into the MSIX),
+# What it drives: the STAGED payload .build\msix-stage\SliceApp.exe (the flat directory unpacked from the MSIX),
 # started with PATH reduced to System32 and Windows (no Swift runtime, no dev tools: the exe must load its DLLs and the renderer
 # from its own directory) and an isolated %LOCALAPPDATA% (so the real profile is never read or written).
 #

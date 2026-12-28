@@ -1,12 +1,11 @@
-# SliceApp packaging (SR0-P prep)
+# SliceApp packaging
 
-Status: prep only. Nothing here has been signed, packaged, sealed, or uploaded. The Windows build proof ran
-(see "Verified so far"). The sealed build and the clean-machine checks wait for `@rightkit/release` 0.2.138.
+RightKit's `right-package` (Go) signs, notarizes and packs SliceApp since 28 December 2026. RightKit deleted its Node release tool
+(`right-release`, `@rightkit/release`) that day. The dated records further down ("Verified so far", "Gaps and open items" and the
+round logs) name that tool because it made those builds; its commands no longer exist. Nothing here has been uploaded.
 
-Rules that apply (workspace): build and sign on the native host; Windows through `win`; release commands run from
-the primary checkout with the manifest-pinned pnpm; build (seal) and upload stay separate; upload only an exact
-build Adrian names; never run `osascript`, `open`, `screencapture`, or `notifyutil -p` directly on Mac (use
-`right-release install-app` or hand the step to Adrian).
+Build and sign on the native host, Windows through `win`; upload only an exact build Adrian names; never run `osascript`, `open`,
+`screencapture`, or `notifyutil -p` directly on the Mac (hand the step to Adrian).
 
 ## Layout
 
@@ -19,19 +18,18 @@ build Adrian names; never run `osascript`, `open`, `screencapture`, or `notifyut
 | `Windows/SliceApp.manifest` | ComCtl v6 + PerMonitorV2 DPI, embedded by the linker |
 | `Windows/renderer-pin.json` | Checksum pin for the dynamically loaded renderer (ABI 0.6, sha256, closure). Staging fails closed on any mismatch |
 | `Windows/Assets/` | MSIX logos (placeholders, solid colour) |
-| `Mac/SliceApp.entitlements` | Empty entitlements record (none requested); applied to the app by `swift-package mac-app --sign` |
+| `Mac/SliceApp.entitlements` | Empty entitlements record (none requested); `right-package` applies it when it signs the app |
 | `Mac/dmg/background.tiff` | DMG background, PLACEHOLDER (flat light grey, 660x400 + 1320x800 multi-rep TIFF); replace with branded art before any publication |
-| `swift-package.json` | Schema 1 config for `right-release swift-package` (both OSes) |
-| `right-release.config.mjs` | Release contract: `projectType: "swiftpm"`, mac branded DMG (signed, notarized, stapled), Windows MSIX, App Installer |
-| `package.json` | Pins `@rightkit/release` 0.2.138 (exact) for `pnpm exec right-release` |
-| `scripts/build-windows.ps1` | Windows build (GUI subsystem: `-Xlinker /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup`; the PE subsystem is checked by `@rightkit/release` 0.2.145 stage via `swift-package.json` `windows.subsystem: "gui"`; `Windows/WindowsLog.swift` logs stdout/stderr to `%LOCALAPPDATA%\SliceApp\slice-app.log` when no handle is attached), `mt.exe` manifest check, `dumpbin` closure, payload copy |
+| `right-msix.json` | What the Windows package is: identity, version, logos, library folders, update feed. Read by `right-package msix` |
+| `right-package.json`, `Mac/Info.plist` | What the Mac disk image is, and the app's own description |
+| `package.json` | Script names only; it has no dependencies |
+| `scripts/build-windows.ps1` | Windows build (GUI subsystem: `-Xlinker /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup`; `right-package msix` refuses a console program; `Windows/WindowsLog.swift` logs stdout/stderr to `%LOCALAPPDATA%\SliceApp\slice-app.log` when no handle is attached), `mt.exe` manifest check, `dumpbin` closure, payload copy |
 | `scripts/verify-package-layout.ps1` | Renderer packaging check: Stage mode (pre-pack) and Installed mode (scrubbed-environment load); no app launch |
-| `scripts/clone-build-mac.sh`, `scripts/clone-build-win.ps1` | Build from an independent clean clone at an exact commit (see "Clean-clone builds") |
 | `scripts/swift-only-proof.mjs` | Swift-only-edit proof: renderer bytes identical, no Rust compile |
 | `scripts/make-local-appinstaller.mjs`, `scripts/serve-local-feed.ps1` | Local App Installer feed for the Sandbox (F8) |
-| `scripts/interrupt-windows-install.ps1`, `scripts/interrupt-mac-install.sh` | Real interrupted-update experiments (F6) |
-| `scripts/prepackage-windows.ps1`, `scripts/prepackage-mac.sh` | `prePackage` steps called by `right-release`. The mac one builds the app and signs it with its entitlements (right-release builds the DMG) |
-| `rightkit-qa.toml`, `qa/` | QA plan behind `right-release qa` (see "QA gate"): `qa/scenarios/windows` and `qa/scenarios/macos` (engine-target scenarios), drivers `qa/drive-windows.ps1` (UIA, window-targeted) and `qa/drive-mac.sh` + `qa/mac-probe.swift` (app runs only in a Tart VM), `qa/dev/` self-checks that launch nothing |
+| `scripts/interrupt-windows-install.ps1` | Real interrupted-update experiment (F6) |
+| `scripts/prepackage-windows.ps1`, `scripts/prepackage-mac.sh` | Build the app and assemble what gets signed: an unsigned MSIX, unpacked again for QA, and an unsigned `dist/mac/SliceApp.app` |
+| `rightkit-qa.toml`, `qa/` | QA plan (see "QA"): `qa/scenarios/windows` and `qa/scenarios/macos` (engine-target scenarios), drivers `qa/drive-windows.ps1` (UIA, window-targeted) and `qa/drive-mac.sh` + `qa/mac-probe.swift` (app runs only in a Tart VM), `qa/dev/` self-checks that launch nothing |
 
 Data: rows persist to `rows.json` (schema 1, atomic write):
 - macOS: `~/Library/Application Support/SliceApp/rows.json`
@@ -62,8 +60,7 @@ here too (recorder usage: `docs/sr0-tuple12-mac-capture.md`).
 | WorkloadMac | `$HOME/Applications/SwiftRight/WorkloadMac.app` | `com.orthiclabs.sr0.workload` | same identity |
 
 SliceApp's Windows package keeps identity name `OrthicLabs.SliceApp` and publisher
-`CN=Damned Ventures LLC, O=Damned Ventures LLC, L=new york, S=New York, C=US` (pinned in `right-release.config.mjs`,
-sourced from `swift-package.json`).
+`CN=Damned Ventures LLC, O=Damned Ventures LLC, L=new york, S=New York, C=US` (in `right-msix.json`).
 
 The fixed dir is per user (`$HOME`). `package-mac.sh` and the workload runs (`run-mac.sh`) must run as the same user,
 or the dedicated Mac test user named in `run-mac.sh:3-5` needs its own install. `package-mac.sh` needs the Developer ID
@@ -101,43 +98,22 @@ Stage the committed runtime, not the working tree: `probes/sr0-s/fresh-runtime` 
 session (uncommitted `Controls`, `Keyboard`, `Presentation`, `Selection`), and the working tree does not build on
 Windows at the time of writing. Pin the runtime to a commit before sealing (see Gaps).
 
-## Sealed build (after `@rightkit/release` 0.2.138 is published)
+## Build, check, sign
 
-Run from the primary checkout, with the exact version named in the request:
-
-```sh
-cd examples/SliceApp
-pnpm install                                    # resolves @rightkit/release 0.2.138 (exact), writes the lockfile
-pnpm exec right-release doctor --platform win --config right-release.config.mjs   # preflight, no build
-pnpm exec right-release doctor --platform mac --config right-release.config.mjs
-```
-
-Windows seal (on the Windows host, native signer; no `az login`):
+The scripts CI runs are the ones to run by hand. `RIGHT_PACKAGE` names a built `right-package`; without it, `scripts/release/right-package.mjs`
+builds the RightKit commit it names from public source, which needs Go.
 
 ```sh
-win "cd D:\Claude\swiftright\examples\SliceApp; pnpm exec right-release build --platform win --config right-release.config.mjs"
+# macOS, from the repository root
+export RIGHT_GIT_ARTIFACT_ROOT=<folder> RIGHT_GIT_SOURCE_REVISION=$(git rev-parse HEAD)
+bash scripts/release/mac-candidate.sh build      # unsigned disk image
+bash scripts/release/mac-candidate.sh check
+RIGHT_GIT_UNSIGNED_CANDIDATE_ROOT=$RIGHT_GIT_ARTIFACT_ROOT RIGHT_GIT_FINALIZED_MACOS_ROOT=<new folder> node scripts/release/finalize.mjs macos
 ```
 
-macOS seal (on the Mac host, notary profile `apple-dev-notary`):
-
-```sh
-pnpm exec right-release build --platform mac --config right-release.config.mjs
-```
-
-Upload is a separate step and needs Adrian's explicit request for the exact sealed build:
-
-```sh
-pnpm exec right-release upload --release <id> --platform win --tier patch
-```
-
-macOS DMG flow (@rightkit/release >= 0.2.142, in order): `prePackage` (`scripts/prepackage-mac.sh`: `swift build -c release`,
-`swift-package mac-app --sign`: app with `Mac/SliceApp.entitlements`, Developer ID, hardened runtime; no DMG), then `sign.prePackageFiles`
-(the `.app`, signed inside-out), `notarize.appBeforePackage` (the `.app` is notarized and stapled), the automatic DMG step
-(`targets.mac.dmg`: right-release builds `dist/mac/SliceApp_0.1.0_arm64.dmg` from the stapled app and Developer ID signs it), then
-`notarize.file` (the DMG, profile `apple-dev-notary`, stapled and validated), then hardening on the DMG. No zip is produced.
-
-Required outputs: `dist/win/SliceApp_0.1.0.0_x64.msix`, `dist/win/SliceApp.appinstaller`, `dist/mac/SliceApp_0.1.0_arm64.dmg`,
-the signing receipts and `msix-seal.json` under the RightKit state root.
+On Windows, set `SWIFT_RUNTIME_BIN` to the Swift runtime's `usr\bin` and `SWIFTRIGHT_RENDERER_SRC` to the pinned renderer, run
+`examples\SliceApp\scripts\prepackage-windows.ps1`, then `windows-candidate.ps1 -Action check` and `finalize.mjs windows` with the Windows
+folder variables. Open the repository as `D:\Claude\swiftright`: Swift takes `D:\claude` for a second place and refuses its own cache.
 
 ## Renderer packaging (F1)
 
@@ -150,10 +126,9 @@ the signing receipts and `msix-seal.json` under the RightKit state root.
    api-sets. `icuuc.dll` (OS ICU, System32) is not in RightKit's built-in system list, so it is declared in
    `swift-package.json` `windows.systemDlls` and in the config's `runtime.systemDlls`.
 2. `scripts/prepackage-windows.ps1` checks the source DLL against the pin BEFORE building, copies it to `.build/renderer`, re-checks the
-   copy, runs `windows-stage` (`swift-package.json` `windows.include` stages it and walks its imports), then runs
+   copy, runs `right-package msix`, which adds the libraries it needs, then runs
    `verify-package-layout.ps1 -Mode Stage`. Any mismatch or missing file throws; the release stops before packing.
-3. `right-release.config.mjs` lists `swiftright_render.dll` in `runtime.dlls`, so `verifyPayloadInventory` fails closed if it is
-   missing from the payload at pack time. The MSIX seal records the payload hashes (`msix-seal.json`).
+3. The unsigned package is unpacked and the same script checks the copy inside it. The seal records the payload hashes (`msix-seal.json`).
 4. Installed check (R5, no app launch): `verify-package-layout.ps1 -Mode Installed` asserts the DLL sits beside `SliceApp.exe` with the pinned
    hash and that, in a child process with `SWIFTRIGHT_RENDER_DLL` unset and PATH reduced to System32/Windows, the renderer plus its
    import closure load from the package (under a ComCtl v6 activation context, which the renderer requires, see Loader.swift error 127).
@@ -184,31 +159,12 @@ has no Rust and is outside this proof.
   `version`/`msixVersion` (swift-package.json), `version` (package.json), the DMG/`.msix` names in `prepackage-mac.sh`, and makes one
   Swift-only edit that does not change the row schema. Build each from its own clean clone (below).
 - Data compatibility: schema 1 is the contract. The new build must write rows the old build reads (rollback): check by writing a row with
-  0.1.1 and installing 0.1.0 over it (Windows uses remove-then-install, data kept; Mac `install-app` takes the old DMG).
+  0.1.1 and installing 0.1.0 over it (Windows uses remove-then-install, data kept; on a Mac, drag the old app over the new one).
 
-## Clean-clone builds (independent clone, not a worktree)
 
-RightKit requires a branch-attached PRIMARY checkout (`release-invocation.mjs` `assertPrimaryReleaseCheckout`), so linked worktrees do not
-qualify, and the source gate needs a clean tree. `scripts/clone-build-mac.sh` and `scripts/clone-build-win.ps1` clone `origin` at an exact,
-already-pushed commit into a scratch location outside the primary checkout, check out a local branch (`sr0-clean-<sha12>`), put a link
-`<scratch>/rightkit` to the local RightKit tree (so `package.json`'s `link:../../../rightkit/packages/release` resolves with no
-tracked-file edit), `pnpm install --frozen-lockfile`, and run `right-release build` (doctor with `--stage doctor`). They never upload.
-`--dry-run`/`-DryRun` validates arguments and prints the plan only.
+## QA
 
-```sh
-sh scripts/clone-build-mac.sh --commit <sha> [--stage doctor] [--dry-run]
-win "powershell -NoProfile -ExecutionPolicy Bypass -File <script>\clone-build-win.ps1 -Commit <sha> [-RendererSource <dll>] [-DryRun]"
-```
-
-Status: argument parsing validated by dry run only; not run (the 0.6 snapshot commit is pending).
-
-## QA gate (@rightkit/release >= 0.2.144)
-
-`right-release build` refuses without a passing source-stage QA receipt for the exact commit (`build-release.mjs` `assertSourceQaAdmission`, every platform,
-including the Mac R3 path); upload and publication need an installed-stage receipt. The receipt is written only by `right-release qa`, MAC'd with a key held by
-the host that runs it (macOS Keychain / `%APPDATA%\RightKit` file, created on first use), so QA must run on the same host as the build. It needs a clean tree
-(untracked files count), the primary branch-attached checkout, and the runner `rightkit-qa` on PATH (or `qa.runner`). Floor (`release-qa-floor.json`): `smoke.launch` and
-`journey` at both stages. `right-release.config.mjs` `qa` maps them to evidence check names: `smoke.launch` -> `app.launch`, `journey` -> `journey.*`.
+QA informs a release and does not block one. Each scenario states what it proves; run it on the host that built the app.
 
 Plan: SliceApp is native Swift, so the runner's `ui` target (in-app rightkit-control server + webview) does not apply. Every scenario is an `engine`-target scenario: one
 `cli` step runs a per-platform driver that prints one JSON object, and the scenario asserts on it (`rightkit-qa.toml`, `qa/scenarios/<platform>/`). Scenarios per platform:
@@ -229,19 +185,13 @@ the file untouched; the macOS exit status is not observable for an app started t
 Commands (QA opens SliceApp windows on Windows: run it only on a free desktop):
 
 ```sh
-# Windows (Dell, non-elevated one-shot task; launchers live beside the clones, outside any repo). Runner: D:\Claude\sr0-r5\bin\rightkit-qa.exe, prepended to PATH by the launcher.
-win 'powershell -NoProfile -ExecutionPolicy Bypass -File D:\Claude\sr0-r5\step-qa-0.1.0.ps1'            # clean : right-release qa --stage source --platform win
-win 'powershell -NoProfile -ExecutionPolicy Bypass -File D:\Claude\sr0-r5\step-qa-0.1.1.ps1'            # clean2: same, its own commit and receipt
-#   add -Build to chain `right-release build --platform win` in the same task when QA passed
-# macOS (host orchestrates, the VM runs the app; needs rightkit-qa on PATH, Tart at /Volumes/D/tart-install, VM sliceapp-base):
-sh scripts/clone-build-mac.sh --commit <pushed sha> --stage qa      # then: --stage build
 # no window, no VM, no build (runner -> driver -> JSON path only):
 rightkit-qa run --config rightkit-qa.toml qa/dev/selfcheck-windows.scenario.toml     # Windows
 rightkit-qa run --config rightkit-qa.toml qa/dev/selfcheck-macos.scenario.toml       # macOS
 ```
 
-Receipts: `<repo>/.right-release/qa/sliceapp-<version>-<commit8>/<windows|mac>/source.receipt.json` (gitignored). The receipt binds the commit, tree, lockfiles, release config hash and the
-runner hash, so any commit (including a clone-local one) needs its own QA run before its build.
+The scenarios themselves are in `qa/scenarios/<platform>`; `rightkit-qa run` takes one the same way. The receipts that bound a QA pass to a
+build came from the deleted tool and have no successor here.
 
 ## Local App Installer feed (F8)
 
@@ -249,8 +199,8 @@ The config's feed URLs are `.invalid`, so the real update route (App Installer f
 files. In the Windows Sandbox guest (host loopback is not reachable from the guest, so the feed lives in the guest):
 
 1. Copy the signed 0.1.0 and 0.1.1 `.msix`, `scripts/make-local-appinstaller.mjs` (or its output), and `serve-local-feed.ps1` into the guest.
-2. Write the 0.1.0 feed: `node make-local-appinstaller.mjs --msix SliceApp_0.1.0.0_x64.msix --version 0.1.0.0 --out C:\feed`
-   (name, publisher and settings come from the config through RightKit's generator; URLs `https://localhost:8443/sliceapp/...`).
+2. Write the 0.1.0 feed: `node make-local-appinstaller.mjs --feed dist\win\SliceApp.appinstaller --msix SliceApp_0.1.0.0_x64.msix --out C:\feed`
+   (it changes the addresses in the feed `right-package msix` wrote to `https://localhost:8443/sliceapp/...`, and checks at every launch).
 3. `serve-local-feed.ps1 -Dir C:\feed -DisposableGuest` (self-signed `localhost` certificate added to the guest Trusted Root and bound to the
    port; guest only). The package itself is signed by the provisioned signer, so no signing-certificate trust is added.
 4. Install through the route: `Add-AppxPackage -AppInstallerFile C:\feed\SliceApp.appinstaller`, launch, and confirm 0.1.0.0.
@@ -297,24 +247,19 @@ Windows (run in the Windows Sandbox guest; PowerShell, elevated where noted):
    the 18-DLL inventory, the renderer, or a system DLL.
 10. Upgrade through the App Installer route: the local feed procedure above (F8).
 
-macOS (`right-release install-app` and the terminal; no direct `open`):
+macOS (the terminal; no direct `open`). To install, mount the disk image with `hdiutil attach -nobrowse`, check the app in it with
+`codesign --verify --deep --strict` and `spctl --assess --type execute`, and copy it with `ditto`:
 
-1. Install: `right-release install-app --dmg dist/mac/SliceApp_0.1.0_arm64.dmg --app-name SliceApp.app --bundle-id dev.orthic.sliceapp`
-   (it verifies first). Then `xcrun stapler validate dist/mac/SliceApp_0.1.0_arm64.dmg` (expect the DMG ticket),
+1. Install 0.1.0. Then `xcrun stapler validate dist/mac/SliceApp_0.1.0_arm64.dmg` (expect the DMG ticket),
    `codesign --verify --deep --strict /Applications/SliceApp.app`, `spctl --assess --type execute /Applications/SliceApp.app`.
    Open question to check here, not assumed: the staple is on the DMG container only. Whether the copied `.app` launches
    offline without its own ticket must be read from this check (gap 3b).
 2. Offline launch and first run: Adrian launches the app with networking off; confirm
    `~/Library/Application Support/SliceApp/rows.json` appears.
-3. Upgrade and rollback: install the `0.1.1` DMG through `right-release install-app` (it verifies first and keeps the old bundle
-   in the Trash). Expect `rows.json` unchanged. Then install the `0.1.0` DMG over it (rollback) and confirm the old build reads the rows `0.1.1` wrote.
+3. Upgrade and rollback: install the `0.1.1` DMG over it. Expect `rows.json` unchanged. Then install the `0.1.0` DMG over it (rollback) and confirm the old build reads the rows `0.1.1` wrote.
 4. Corrupt update rejection: alter one byte in a copy of `Contents/MacOS/SliceApp`; `codesign --verify --deep --strict`
    must fail, and the install step must refuse the bundle.
-5. Interrupted update (real swap): `install-app` moves the installed bundle to `~/.Trash`, runs `/usr/bin/ditto` into the destination, and restores the old
-   bundle only when ditto reports an error (`install-app.mjs`, "Replace"). `scripts/interrupt-mac-install.sh --old-dmg <0.1.0> --new-dmg <0.1.1> --mode ditto`
-   kills the ditto child (expect the old bundle restored and verifying); `--mode installer` kills install-app itself after the old bundle is moved
-   aside (outcome to be observed: a missing/partial bundle with the old one in the Trash would be a RightKit atomicity defect to report, not fix).
-   Runs in a scratch `--dest`, never `/Applications`; then re-run `install-app` for the new DMG and confirm codesign/spctl pass and `rows.json` is unchanged.
+5. Interrupted update: not covered. The earlier experiment interrupted RightKit's deleted `install-app` (see M08 in the clean-machine checklist).
 6. Uninstall preserving user data: move `/Applications/SliceApp.app` to the Trash; `rows.json` still present.
 7. Eject the DMG volume after testing (`hdiutil detach /Volumes/SliceApp* -force`); the build folder copy of the app is
    removed by the DMG build's cleanup. Unregister stray copies with RightKit's `lsclean.sh` if any show in Spotlight.

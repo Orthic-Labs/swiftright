@@ -1,4 +1,4 @@
-# Release floor `journey` (mapped to journey.* by right-release.config.mjs qa.checks), macOS. Inside the Tart VM:
+# Release floor `journey`, macOS. Inside the Tart VM:
 #   launch -> seed rows written -> quit -> the DRIVER edits row 0 of rows.json -> relaunch -> window shown, the edited data still on
 #   disk and not rewritten -> quit.
 # No UI input on macOS (no Accessibility grant in the VM image): the evidence says so (uiDriven=false, dataWrittenBy=driver), and

@@ -1,4 +1,4 @@
-# Source QA, Windows: build and stage the payload exactly as right-release's prePackage does (swift build, manifest and
+# Source QA, Windows: build and stage the payload with scripts/prepackage-windows.ps1 (swift build, manifest and
 # import-closure checks, pinned renderer, flat stage), then record the commit and the exe/renderer hashes the later scenarios bind to.
 # Needs SWIFTRIGHT_RENDERER_SRC (or the pin's defaultSource) and `pnpm install` done in this directory.
 name = "app.build"

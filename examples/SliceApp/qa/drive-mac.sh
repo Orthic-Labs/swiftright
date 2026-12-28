@@ -8,8 +8,7 @@
 # inside a disposable Tart VM: cloned from $SLICEAPP_QA_VM_BASE, run with --no-graphics, deleted on exit. The host only builds
 # (swift build, headless) and orchestrates over ssh. `selfcheck` and `build` touch no VM and open no window.
 #
-# Why the VM and not the host: right-release qa MACs its receipt with a key held by the host that runs it, so the receipt must
-# be written by the host that later runs `right-release build`; this script is what lets that host test the app elsewhere.
+# Why the VM and not the host: the app must never open on this Mac's desktop.
 #
 # What the VM proves, and what it does not: window geometry (CGWindowList: owner pid, bounds, layer) and the quit request
 # (NSRunningApplication.terminate) need no TCC permission. UI INPUT would need Accessibility granted to the probe in the VM image,
@@ -166,11 +165,9 @@ EOF
   ;;
 
 build)
-  log "swift build -c release"
-  swift build -c release >&2 || die "swift build failed"
-  log "assembling dist/mac/SliceApp.app (unsigned) and ad-hoc signing it for the VM"
-  pnpm exec right-release swift-package mac-app --config swift-package.json >&2 || die "swift-package mac-app failed"
-  [ -d "$APP" ] || die "mac-app did not produce $APP"
+  log "building and assembling dist/mac/SliceApp.app (unsigned), and ad-hoc signing it for the VM"
+  sh scripts/prepackage-mac.sh >&2 || die "prepackage-mac.sh failed"
+  [ -d "$APP" ] || die "prepackage-mac.sh did not produce $APP"
   codesign --force --deep --sign - "$APP" >&2 || die "ad-hoc codesign of the QA bundle failed"
   mkdir -p "$APP_DIR/.build/qa"
   swiftc -O "$PROBE_SRC" -o "$PROBE" >&2 || die "compiling the VM probe failed"

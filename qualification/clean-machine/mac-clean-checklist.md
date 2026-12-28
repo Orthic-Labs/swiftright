@@ -26,7 +26,7 @@ R3 final DMGs (old 0.1.0 `b976ac70…`, new 0.1.1 `75f3cd75…`): automated prof
 
 | Profile | Checks | Needs |
 |---|---|---|
-| `automated` (default) | M00-M10 | both DMGs and seal hashes, `--node-bin`, `--right-release-cli`, `--interrupt-script`; guest offline (`mac-vm-offline.sh`) |
+| `automated` (default) | M00-M10 | both DMGs and seal hashes; guest offline (`mac-vm-offline.sh`) |
 | `window-server` | M11 | old DMG and seal hashes; fresh clone; unattended |
 | `manual` | M11 | a screenshot file, `--observer`, `--note`; no app launch |
 
@@ -40,22 +40,18 @@ export TART_HOME=/Volumes/D/tart-home; T=/Volumes/D/tart-install/dl/tart.app/Con
 cd /Volumes/D/claude/swiftright; K="-i $TART_HOME/keys/vmkey -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 $T clone sliceapp-base sr0-mac-rec-a; (nohup $T run sr0-mac-rec-a --no-graphics >/dev/null 2>&1 &)
 IP=$($T ip sr0-mac-rec-a --wait 120)                         # then wait until ssh admin@$IP answers
-ssh $K admin@$IP 'mkdir -p ~/r8/dmg ~/r8/node_modules; printf "admin\n" > ~/clean-machine-allow.txt; chmod 600 ~/clean-machine-allow.txt'
-scp $K qualification/clean-machine/mac-clean-run.sh qualification/clean-machine/mac-vm-offline.sh \
-  examples/SliceApp/scripts/interrupt-mac-install.sh examples/SliceApp/scripts/interrupt-mac-install-hook.mjs admin@$IP:r8/
-scp $K "$(command -v node)" admin@$IP:r8/node               # the host node binary, as R7 did
-tar -C examples/SliceApp/node_modules/.pnpm/@rightkit+release@0.2.145/node_modules -chf - . | ssh $K admin@$IP 'tar -C ~/r8/node_modules -xf -'
+ssh $K admin@$IP 'mkdir -p ~/r8/dmg; printf "admin\n" > ~/clean-machine-allow.txt; chmod 600 ~/clean-machine-allow.txt'
+scp $K qualification/clean-machine/mac-clean-run.sh qualification/clean-machine/mac-vm-offline.sh admin@$IP:r8/
 scp $K /Volumes/D/scratch/swiftright/sr0-artifacts/mac/r3-final/SliceApp_0.1.0_arm64.dmg /Volumes/D/scratch/swiftright/sr0-artifacts/mac/r3-final-011/SliceApp_0.1.1_arm64.dmg admin@$IP:r8/dmg/
 ssh $K admin@$IP 'chmod 644 ~/r8/dmg/*.dmg; bash ~/r8/mac-vm-offline.sh'
 ssh $K admin@$IP 'cd ~/r8; bash mac-clean-run.sh --allowlist ~/clean-machine-allow.txt \
   --old-dmg dmg/SliceApp_0.1.0_arm64.dmg --old-sha sha256:b976ac70f268e1b0b2d998895685fd772736492f59e8cbbf641913541c39b4f4 --old-version 0.1.0 \
-  --new-dmg dmg/SliceApp_0.1.1_arm64.dmg --new-sha sha256:75f3cd75cbd5e0f2eb1f561ae4d273f2522dedc19c75713b138a919678dd4b3b --new-version 0.1.1 \
-  --node-bin ~/r8/node --right-release-cli ~/r8/node_modules/@rightkit/release/cli/right-release.mjs --interrupt-script ~/r8/interrupt-mac-install.sh'
+  --new-dmg dmg/SliceApp_0.1.1_arm64.dmg --new-sha sha256:75f3cd75cbd5e0f2eb1f561ae4d273f2522dedc19c75713b138a919678dd4b3b --new-version 0.1.1'
 scp $K -r admin@$IP:clean-machine-receipts/<run id> qualification/receipts/package/mac-<run id>
 $T stop sr0-mac-rec-a; $T delete sr0-mac-rec-a
 ```
 
-M11 in a second fresh clone (no offline step, no node or right-release; only the harness, the old DMG and the allow-list):
+M11 in a second fresh clone (no offline step: only the harness, the old DMG and the allow-list):
 
 ```sh
 ssh $K admin@$IP 'cd ~/r8; bash mac-clean-run.sh --profile window-server --allowlist ~/clean-machine-allow.txt \
@@ -94,12 +90,8 @@ from a hash of the copy (M01). Then run the package stage on the Windows run dir
 - **M06** upgrade by DMG replace, `rows.json` unchanged by the install, new build launches. Needs two different builds
   (`--allow-same-dmg` is a dry-run switch and makes M06 FAIL).
 - **M07** a Mach-O with one flipped byte fails the install gate and the installed bundle is unchanged.
-- **M08** R7's interrupt method: `interrupt-mac-install.sh` and its hook against the real `right-release install-app --recover`
-  (host node binary and the pinned `@rightkit/release` copied into the guest), scratch destination under `~/clean-machine-work`,
-  modes `copy` (SIGKILL during the ditto into staging), `swap` (SIGKILL between the two swap renames) and `swap-term` (SIGTERM at
-  the same point). Per mode the receipt records the script exit code, whether the hook fired, the EXPECT PASS and FAIL counts, the
-  state right after the interrupt and after `--recover`; the log is hashed. All three must exit 0 with the hook fired. Known R7
-  outcome, not a defect of the harness: after a SIGKILL between the two renames the install path is absent until `--recover`.
+- **M08** interrupted install: NOT IMPLEMENTED, and it does not pass. It interrupted `right-release install-app`, which RightKit deleted on
+  28 December 2026. People install SliceApp by dragging it from the disk image; a check of that being interrupted has to be written.
 - **M09** the old build reads data written by the new one. **M10** the bundle is moved to `~/clean-machine-work/<run id>/uninstalled/`
   (not the Trash) and `rows.json` is unchanged.
 - **M11, window-server profile.** Install the old build from its quarantined DMG on a clean machine, launch it, and require an

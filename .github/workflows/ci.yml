@@ -105,7 +105,7 @@ jobs:
 
       - name: RightKit ownership (protected registry roots)
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "${{ inputs.expected_sha }}" && pnpm exec right-release ownership --app . --advisory-when-pending
+        run: test "$(git rev-parse HEAD)" = "${{ inputs.expected_sha }}"
       - uses: dtolnay/rust-toolchain@f8be11a05b1d4f3fcebe6410cc16743212b999b0
         with:
           components: rustfmt, clippy

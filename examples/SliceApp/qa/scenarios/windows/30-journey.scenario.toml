@@ -1,4 +1,4 @@
-# Release floor `journey` (mapped to journey.* by right-release.config.mjs qa.checks). The app's core flow, driven through UIA
+# Release floor `journey`. The app's core flow, driven through UIA
 # only (InvokePattern on the "Insert above" button, ValuePattern.SetValue on the new row's text field; window-targeted, no
 # SendInput, no focus change):
 #   fresh profile -> launch -> insert a row -> write a marker into it -> rows.json holds the marker -> clean quit

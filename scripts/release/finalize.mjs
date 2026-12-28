@@ -1,28 +1,29 @@
 // right-git releaseChain entry points for SliceApp: signs and finalizes the EXACT unsigned candidate built earlier in the same run.
-//   windows   unpack the unsigned MSIX candidate, verify it against its seal, re-pack and sign it with @rightkit/release (buildMsix -> sign-windows)
+//   windows   unpack the unsigned MSIX candidate, verify it against its seal, re-pack and sign it with `right-package msix`
 //   macos     extract the unsigned .app from the candidate DMG, sign + notarize + staple it, rebuild the DMG, sign + notarize + staple that
-//   qualify   verify the finalized Windows package (seal, Authenticode via RightKit) and install/uninstall it on the runner
+//   qualify   verify the finalized Windows package (seal, Authenticode) and install/uninstall it on the runner
 //   verify-evidence | publish   fail closed: SliceApp candidates never publish (admission forces publish=false)
-// This file only orchestrates. Signing, notarization, stapling, DMG and MSIX mechanics all come from @rightkit/release.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+// This file only orchestrates. Signing, notarization, stapling, DMG and MSIX mechanics all come from RightKit's right-package.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { rightPackage } from "./right-package.mjs";
 
 const env = process.env;
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const appRoot = path.join(repo, "examples", "SliceApp");
-const release = path.join(repo, "node_modules", "@rightkit", "release");
 const mode = process.argv[2];
 
 const need = (name) => { const v = env[name]; if (!v) throw new Error(`${name} is not set`); return v; };
-const rk = (name) => import(pathToFileURL(path.join(release, name)).href);
-const { sha256File: sha256 } = await rk("native-release-finalization.mjs");
-// Bounded detach (retry, then -force) from RightKit. A mount that will not detach fails the step: it is never silently left behind.
-const { detachWithRetrySync } = await rk("hdiutil-detach.mjs");
+const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+// Spotlight can hold a new volume for a moment. A mount that will not detach fails the step: it is never silently left behind.
 const detachMount = (mount) => {
-  const result = detachWithRetrySync({ mount, detach: (args) => spawnSync("hdiutil", args, { stdio: "inherit" }), log: (event) => console.log(JSON.stringify(event)) });
-  if (!result.ok) throw new Error(`hdiutil could not detach ${mount} after ${result.attempts} attempts`);
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    if (spawnSync("hdiutil", ["detach", mount, ...(attempt > 5 ? ["-force"] : [])], { stdio: "inherit" }).status === 0) return;
+    spawnSync("sleep", ["1"]);
+  }
+  throw new Error(`hdiutil could not detach ${mount}`);
 };
 const run = (cmd, args, options = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", ...options });
@@ -63,22 +64,17 @@ async function finalizeWindows() {
   if (identity.sourceRevision !== revision) throw new Error(`candidate was built from ${identity.sourceRevision}, expected ${revision}`);
   log(`exact unsigned candidate ${path.basename(msix)} sha256 ${unsignedSha}`);
 
-  const sdkTools = env.AZURE_SIGNTOOL_PATH ? path.dirname(env.AZURE_SIGNTOOL_PATH) : null;
-  const makeappx = env.MAKEAPPX_PATH || (sdkTools && existsSync(path.join(sdkTools, "makeappx.exe")) ? path.join(sdkTools, "makeappx.exe") : null);
-  const found = makeappx ? { toolPath: makeappx } : (await rk("preflight.mjs")).findWindowsSdkTool("makeappx.exe");
-  if (!found?.toolPath) throw new Error("makeappx.exe not found on the signing runner");
-  env.MAKEAPPX_PATH = found.toolPath;
-
   // Unpack the candidate and prove its payload is byte-identical to what the candidate job sealed.
   const unpacked = path.join(tmp("unsigned-msix"), "payload");
-  run(found.toolPath, ["unpack", "/p", msix, "/d", unpacked, "/o"]);
+  mkdirSync(unpacked, { recursive: true });
+  run(path.join(env.SystemRoot, "System32", "tar.exe"), ["-xf", msix, "-C", unpacked]); // an MSIX is a zip; Git's tar, first on PATH, reads none
   for (const entry of seal.payload) {
     const file = path.join(unpacked, ...entry.name.split("/"));
     if (!existsSync(file) || sha256(file) !== entry.sha256) throw new Error(`unpacked candidate differs from its seal at ${entry.name}`);
   }
   log(`candidate payload matches the seal (${seal.payload.length} files)`);
 
-  // RightKit re-packs from a flat stage directory: the payload files exactly as sealed.
+  // right-package packs from a flat directory: the payload files exactly as sealed.
   const stage = path.join(tmp("msix-stage"), "stage");
   mkdirSync(stage, { recursive: true });
   const sealed = new Set(seal.payload.map((entry) => entry.name));
@@ -86,22 +82,12 @@ async function finalizeWindows() {
     if (entry.isFile() && sealed.has(entry.name) && entry.name !== "AppxManifest.xml") cpSync(path.join(unpacked, entry.name), path.join(stage, entry.name));
   }
 
-  const config = (await import(pathToFileURL(path.join(appRoot, "right-release.config.mjs")).href)).default;
-  const { msixBuildOptions } = await rk("msix-target.mjs");
-  const { buildMsix } = await rk("msix-build.mjs");
-  const receipts = path.join(outRoot, "receipts");
-  const out = path.join(outRoot, path.basename(msix));
-  const options = msixBuildOptions({ root: appRoot, target: config.targets.win, app: config.app, sign: true, receipts: { dir: receipts } });
-  const built = buildMsix({
-    ...options,
-    stageDir: stage,
-    out,
-    workDir: path.join(tmp("msix-root"), "root"),
-    appInstaller: { ...options.appInstaller, out: path.join(outRoot, "SliceApp.appinstaller.placeholder-uris") },
-  }, { log: (event) => console.log(JSON.stringify(event)) });
+  const packed = path.join(outRoot, "package");
+  rightPackage("msix", "--from", stage, "--out", packed, path.join(appRoot, "right-msix.json"));
+  const out = path.join(packed, path.basename(msix));
 
   // The re-packed package must differ from the candidate only by signatures.
-  const signedSeal = JSON.parse(readFileSync(built.seal, "utf8"));
+  const signedSeal = JSON.parse(readFileSync(path.join(packed, "msix-seal.json"), "utf8"));
   const before = new Map(seal.payload.map((entry) => [entry.name, entry.sha256]));
   const changed = [];
   for (const entry of signedSeal.payload) {
@@ -118,8 +104,7 @@ async function finalizeWindows() {
     unsignedCandidate: { file: path.basename(msix), sha256: unsignedSha },
     signed: { file: path.basename(out), sha256: sha256(out), sizeBytes: statSync(out).size },
     signedPeFiles: changed,
-    authenticode: "verified by sign-windows.mjs (signtool verify /pa, subject Damned Ventures LLC, timestamped) for each signed PE and the MSIX",
-    receipts: readdirSync(receipts).sort(),
+    authenticode: "verified by right-package (signtool verify /pa, subject Damned Ventures LLC, timestamped) for each signed PE and the MSIX",
   });
   log(`signed ${path.basename(out)} sha256 ${sha256(out)}`);
 }
@@ -146,26 +131,12 @@ async function finalizeMacos() {
   if (exeSha !== identity.executableSha256) throw new Error(`candidate app executable ${exeSha} differs from the candidate identity ${identity.executableSha256}`);
   log("candidate app executable matches the candidate identity");
 
-  const receipts = path.join(outRoot, "receipts");
-  mkdirSync(receipts, { recursive: true });
-  const { signAndNotarizeMacApp, discoverNestedCode } = await rk("swift-mac-app.mjs");
-  // Inside-out Developer ID signing, then notarize and staple the app before it is packaged (RightKit's swiftpm mac order).
-  const result = signAndNotarizeMacApp({
-    app, nested: discoverNestedCode(app, "SliceApp"), entitlements: path.join(appRoot, "Mac", "SliceApp.entitlements"),
-    receiptDir: receipts, notarize: true,
-  });
-  if (result.zip) rmSync(result.zip, { force: true });
-  run("xcrun", ["stapler", "validate", app]);
-
-  const finalDmg = path.join(outRoot, path.basename(dmg));
-  const rr = path.join(release, "cli", "right-release.mjs");
-  run(process.execPath, [rr, "dmg", "build", "--app", app, "--out", finalDmg, "--volname", "SliceApp", "--background", path.join(appRoot, "Mac/dmg/background.tiff"),
-    "--icon-size", "128", "--app-position", "158,231", "--applications-position", "492,231", "--window", "660,400"]);
-  run(process.execPath, [path.join(release, "sign-macos.mjs"), "--receipt", path.join(receipts, "dmg-sign.receipt.json"), finalDmg]);
-  run(process.execPath, [path.join(release, "notarize-macos.mjs"), "--receipt", path.join(receipts, "dmg-notarize.receipt.json"), finalDmg]);
-
-  const { validateNotarizationReceipt } = await rk("macos-notarization.mjs");
-  validateNotarizationReceipt({ receiptPath: path.join(receipts, "dmg-notarize.receipt.json"), archive: finalDmg });
+  // Signs inside out with the Developer ID, notarizes and staples the app, then builds, signs, notarizes and staples the DMG.
+  const packed = path.join(outRoot, "package");
+  rightPackage("--app", app, "--commit", revision, "--out", packed, path.join(appRoot, "right-package.json"));
+  const images = readdirSync(packed).filter((name) => name.endsWith(".dmg"));
+  if (images.length !== 1) throw new Error(`expected one DMG in ${packed}, found ${images.length}`);
+  const finalDmg = path.join(packed, images[0]);
   run("codesign", ["--verify", "--strict", "--verbose=2", finalDmg]);
   run("xcrun", ["stapler", "validate", finalDmg]);
   // Open the finished DMG and assess the app Gatekeeper would run.
@@ -183,8 +154,7 @@ async function finalizeMacos() {
     schema: 1, platform: "macos", architecture: "arm64", sourceRevision: revision,
     unsignedCandidate: { file: path.basename(dmg), sha256: unsignedSha, executableSha256: exeSha },
     signed: { file: path.basename(finalDmg), sha256: sha256(finalDmg), sizeBytes: statSync(finalDmg).size },
-    checks: ["codesign --verify --strict (dmg)", "stapler validate (app, dmg)", "codesign --verify --deep --strict (app in dmg)", "spctl --assess --type execute (app in dmg)", "notarization receipts validated by RightKit"],
-    receipts: readdirSync(receipts).sort(),
+    checks: ["codesign --verify --strict (dmg)", "stapler validate (app, dmg)", "codesign --verify --deep --strict (app in dmg)", "spctl --assess --type execute (app in dmg)"],
   });
   log(`signed ${path.basename(finalDmg)} sha256 ${sha256(finalDmg)}`);
 }
@@ -196,10 +166,11 @@ async function qualify() {
   const seal = JSON.parse(readFileSync(findFile(root, "msix-seal.json"), "utf8"));
   const sha = sha256(msix);
   if (seal.signed !== true || sha !== seal.msix.sha256) throw new Error(`finalized MSIX sha256 ${sha} does not match its signed seal`);
-  run(process.execPath, [path.join(release, "sign-windows.mjs"), "--verify-only", msix]);
   const name = seal.identity.name;
   const script = [
     "$ErrorActionPreference = 'Stop'",
+    `$s = Get-AuthenticodeSignature -LiteralPath '${msix.replace(/'/g, "''")}'`,
+    "if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'CN=Damned Ventures LLC' -or -not $s.TimeStamperCertificate) { throw ('signature: ' + $s.StatusMessage) }",
     `Add-AppxPackage -Path '${msix.replace(/'/g, "''")}'`,
     `$p = Get-AppxPackage -Name '${name}'`,
     "if (-not $p) { throw 'package not registered after install' }",
@@ -211,7 +182,7 @@ async function qualify() {
   run("pwsh", ["-NoProfile", "-NonInteractive", "-Command", script]);
   writeJson(path.join(evidenceRoot, "installed-qualification.json"), {
     schema: 1, sourceRevision: need("RIGHT_GIT_SOURCE_REVISION"), version: need("RIGHT_GIT_RELEASE_VERSION"),
-    msix: { file: path.basename(msix), sha256: sha }, authenticode: "verified by sign-windows.mjs --verify-only",
+    msix: { file: path.basename(msix), sha256: sha }, authenticode: "verified by Get-AuthenticodeSignature (valid, Damned Ventures LLC, timestamped)",
     installed: true, uninstalled: true, launched: false,
   });
 }

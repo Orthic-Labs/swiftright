@@ -2170,12 +2170,10 @@ class HarnessDriftTests(unittest.TestCase):
         self.assertNotIn("stapler", code)
         self.assertIn("syspolicy_check distribution", code)
 
-    def test_mac_harness_m08_uses_the_r7_interrupt_method_in_all_three_modes(self):
+    def test_mac_harness_m08_stays_and_does_not_pass_without_an_installer(self):
+        """The installer it interrupted went with RightKit's Node release tool. Dropping the check, or passing it, would hide that."""
         text = self.MAC.read_text(encoding="utf-8")
-        self.assertIn("for mode in copy swap swap-term", text)
-        self.assertIn("interrupt-mac-install-hook.mjs", text)
-        self.assertIn("RIGHT_RELEASE=", text)
-        self.assertNotIn("interrupted_install_placeholder", text)
+        self.assertRegex(text, r'check_begin M08-interrupted-install [^\n]*\ncheck_finish fail false - ')
 
     def extract_perl(self, name):
         """The perl program of one heredoc in the harness (check_finish, write_run_record), in file order."""

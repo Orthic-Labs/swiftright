@@ -1,6 +1,6 @@
 # Windows x64 unsigned release candidate for SliceApp (right-git release-candidate lane, runs on windows-2025).
 #   build   install the pinned Swift 6.4.0 toolchain, build SliceApp.exe, stage it with the pinned tuple 12 renderer, pack an
-#           UNSIGNED MSIX (same manifest/virtualization/App Installer inputs as right-release.config.mjs), copy the evidence
+#           UNSIGNED MSIX (same manifest/virtualization/App Installer inputs as right-msix.json), copy the evidence
 #           to $env:RIGHT_GIT_ARTIFACT_ROOT\sliceapp\windows\x86_64
 #   check   re-read the packed MSIX: hash vs seal, identity, no signature, payload, renderer byte-for-byte vs the pin
 # Nothing here signs. Signing belongs to the windows-sign job (Azure Artifact Signing over OIDC), which is not provisioned yet.
@@ -83,26 +83,13 @@ if ($Action -eq 'build') {
     Step 'Install Swift 6.4.0' { $script:runtimeBin = Install-Swift }
 
     Step 'Prepare SliceApp configuration' {
-        $cfg = Get-Content (Join-Path $app 'swift-package.json') -Raw | ConvertFrom-Json
-        $cfg.windows.searchDirs = @($script:runtimeBin)
-        $cfg | ConvertTo-Json -Depth 20 | Set-Content (Join-Path $app 'swift-package.ci.json') -Encoding utf8
         $env:SWIFT_RUNTIME_BIN = $script:runtimeBin
-        $env:RIGHT_RELEASE_CLI = Join-Path $repo 'node_modules\@rightkit\release\cli\right-release.mjs'
-        if (-not (Test-Path $env:RIGHT_RELEASE_CLI)) { Fail "right-release not installed at $env:RIGHT_RELEASE_CLI (pnpm install at the repository root)" }
         $env:SWIFTRIGHT_RENDERER_SRC = Join-Path $repo 'probes\sr0-s\fresh-on-bridge\out\tuple13-renderer-ci-39173008419\swiftright-render-91400f36e48aa73145a2c50afc2743ab89fcf317\swiftright_render.dll'
     }
 
-    Step 'Build, verify and stage (prepackage-windows.ps1: pre/post renderer pin check, ComCtl6 manifest, import closure, stage layout)' {
-        & (Join-Path $app 'scripts\prepackage-windows.ps1') -Config 'swift-package.ci.json'
+    Step 'Build, verify and pack the unsigned MSIX (prepackage-windows.ps1: pre/post renderer pin check, ComCtl6 manifest, import closure, layout)' {
+        & (Join-Path $app 'scripts\prepackage-windows.ps1')
         if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { Fail "prepackage-windows failed (exit $LASTEXITCODE)" }
-    }
-
-    Step 'Pack unsigned MSIX' {
-        Push-Location $repo
-        try {
-            & node (Join-Path $repo 'scripts\release\msix-unsigned.mjs')
-            if ($LASTEXITCODE -ne 0) { Fail "msix-unsigned failed (exit $LASTEXITCODE)" }
-        } finally { Pop-Location }
     }
 
     Step 'Collect evidence' {

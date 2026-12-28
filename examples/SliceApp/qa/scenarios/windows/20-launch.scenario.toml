@@ -1,4 +1,4 @@
-# Release floor `smoke.launch` (mapped to this check name by right-release.config.mjs qa.checks): launch the staged exe with a
+# Release floor `smoke.launch`: launch the staged exe with a
 # scrubbed PATH and an isolated LOCALAPPDATA, see a visible top-level window, see the ready signal through UIA (insert-above
 # button plus the five seed row fields), then quit through WM_CLOSE and require exit code 0 and no SWR_/SLICE_ error lines.
 name = "app.launch"
