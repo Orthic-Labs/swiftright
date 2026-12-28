@@ -21,6 +21,7 @@ case "$action" in
     sh scripts/prepackage-mac.sh
     stage="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sliceapp-stage-XXXXXX")"
     ditto "$app" "$stage/SliceApp.app"
+    ln -s /Applications "$stage/Applications"
     hdiutil create -fs HFS+ -format UDZO -volname SliceApp -srcfolder "$stage" -ov "$dmg"
     mkdir -p "$dest"
     cp "$dmg" "$dest/"
