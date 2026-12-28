@@ -1,5 +1,10 @@
 # Release and packaging contract: signing, installers, updater, clean-machine qualification
 
+**Changed 28 December 2026.** RightKit deleted its Node release tool. SliceApp is packed and signed by `right-package` (Go), configured in
+`right-msix.json`, `right-package.json` and `Mac/Info.plist`; `examples/SliceApp/PACKAGING.md` has the commands. Below, `right-release`,
+`right-release.config.mjs` and `swift-package.json` describe the tool in use until that day. The decisions and the open defects stand, except
+those about that tool's own behavior. M08 (interrupted `install-app` on a Mac) has nothing left to interrupt and stays "not implemented".
+
 **Advisory reference, not a governing contract.** Adrian, 2026-10-29: "Swiftright isn't an app and should never have been work through a contract there; though a contract there might be helpful" (`/Volumes/D/claude/decisions.md:2342`; typed 2026-10-29T10:36:18Z, relayed by the RightKit lead via Pulse chat 78dfb05c-ce0c-49ab-8dba-ded550ee5af9; not independently read from the transcript). App-scoped rules (M22 headless CLI, per-app parity table, E19 per-product signing, A22 ownership as an app) bind apps built on SwiftRight, not SwiftRight itself. Where this document says CONFLICT it means a rule that binds SwiftRight; app-scoped rules appear as NOTE only.
 
 Status: draft rev 4 for adversarial review, 2026-10-29, after two Muse Wonder Full review rounds (both FAIL). A claim that could not be verified this round is marked "(inferred)" or was removed. Subsystem name `release-packaging`.
