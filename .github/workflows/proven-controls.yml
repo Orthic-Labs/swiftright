@@ -1,5 +1,5 @@
-# Drift check for docs/proven-controls.json. Runs the generator in --check mode, a byte comparison
-# against its sources; it fails when the committed JSON no longer matches what generate.py builds.
+# Drift checks for docs/proven-controls.json and docs/coverage-table.md. Each generator runs in --check
+# mode, a byte comparison: it fails when a committed file no longer matches what its sources build.
 # Stdlib-only Python on the runner's python3; no secrets, no writes, read-only permissions.
 name: proven-controls
 
@@ -23,3 +23,5 @@ jobs:
         run: python3 --version
       - name: Check proven-controls drift
         run: python3 factory/tools/proven-controls/generate.py --check
+      - name: Check coverage table drift
+        run: python3 factory/tools/proven-controls/coverage_table.py --check
