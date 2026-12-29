@@ -26,7 +26,6 @@ mod tree;
 mod tsf;
 mod view;
 
-use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Arc;
@@ -2038,10 +2037,6 @@ pub unsafe extern "C" fn swr_system_font_info(out: *mut SystemFonts) -> Status {
         }
     })
 }
-
-// Keep the type referenced so a future unused-warning does not hide ABI drift.
-#[allow(dead_code)]
-fn _abi_anchor(_: *mut c_void) {}
 
 #[cfg(test)]
 mod v08_tests {
