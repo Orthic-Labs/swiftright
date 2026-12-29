@@ -58,6 +58,7 @@ jobs:
           sparse-checkout: |
             packages
             probes/sr0-s/fresh-runtime
+            scripts/windows
           sparse-checkout-cone-mode: true
           fetch-depth: 1
       - name: Install Swift 6.4.0 (swift.org release installer, sha256 pinned as in scripts/release/windows-candidate.ps1)
@@ -101,10 +102,13 @@ jobs:
           path: |
             packages/SwiftRightHost/.build
             probes/sr0-s/fresh-runtime/.build
-          key: swiftpm-windows-swift640-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-${{ github.sha }}
+          key: swiftpm-windows-swift640-msvc1444-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            swiftpm-windows-swift640-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-
-            swiftpm-windows-swift640-
+            swiftpm-windows-swift640-msvc1444-${{ hashFiles('packages/SwiftRightHost/Package.swift', 'packages/SwiftRightHost/Package.resolved', 'probes/sr0-s/fresh-runtime/Package.swift', 'probes/sr0-s/fresh-runtime/Package.resolved') }}-
+            swiftpm-windows-swift640-msvc1444-
+      - name: Select the MSVC toolset Swift 6.4.0 accepts
+        shell: pwsh
+        run: ./scripts/windows/select-msvc.ps1
       - name: Toolchain
         run: swift --version
       - name: swift test (SwiftRightHost, Windows)
