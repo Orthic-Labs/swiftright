@@ -113,7 +113,7 @@ async function finalizeMacos() {
   const unsignedRoot = need("RIGHT_GIT_UNSIGNED_CANDIDATE_ROOT");
   const outRoot = path.resolve(need("RIGHT_GIT_FINALIZED_MACOS_ROOT"));
   const revision = need("RIGHT_GIT_SOURCE_REVISION");
-  const dmg = findFile(unsignedRoot, "SliceApp_0.1.0_arm64.dmg");
+  const dmg = findFile(unsignedRoot, "SliceApp_0.1.0_aarch64-unsigned.dmg");
   const identity = JSON.parse(readFileSync(findFile(unsignedRoot, "build-identity.json"), "utf8"));
   const unsignedSha = sha256(dmg);
   if (unsignedSha !== identity.dmgSha256) throw new Error(`unsigned DMG sha256 ${unsignedSha} differs from the candidate identity ${identity.dmgSha256}`);

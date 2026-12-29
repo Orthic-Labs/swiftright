@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # macOS arm64 unsigned release candidate for SliceApp (right-git release-candidate lane, runs on the mac runner).
-#   build  swift build -c release, assemble dist/mac/SliceApp.app (no signing), build the UDZO DMG headless (hdiutil)
+#   build  swift build -c release, assemble dist/mac/SliceApp.app (no signing), build the unsigned DMG with right-package
 #   check  hdiutil verify, mount read-only, check the app bundle structure, Mach-O arch, Info.plist identity, and that nothing is signed
 # Nothing here signs or notarizes. Developer ID signing and notarization belong to the macos-sign job (protected `release`
 # environment secrets), which is not provisioned yet.
@@ -10,7 +10,7 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 app_dir="$repo/examples/SliceApp"
 out_root="${RIGHT_GIT_ARTIFACT_ROOT:?RIGHT_GIT_ARTIFACT_ROOT is not set}"
 dest="$out_root/sliceapp/macos/arm64"
-dmg="$app_dir/dist/mac/SliceApp_0.1.0_arm64.dmg"
+dmg="$app_dir/dist/mac/SliceApp_0.1.0_aarch64-unsigned.dmg"
 app="$app_dir/dist/mac/SliceApp.app"
 
 case "$action" in
@@ -19,10 +19,10 @@ case "$action" in
     xcodebuild -version || true
     swift --version
     sh scripts/prepackage-mac.sh
-    stage="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sliceapp-stage-XXXXXX")"
-    ditto "$app" "$stage/SliceApp.app"
-    ln -s /Applications "$stage/Applications"
-    hdiutil create -fs HFS+ -format UDZO -volname SliceApp -srcfolder "$stage" -ov "$dmg"
+    made="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sliceapp-image-XXXXXX")/sealed"
+    node "$repo/scripts/release/right-package.mjs" dmg --unsigned --app "$app" \
+      --commit "${RIGHT_GIT_SOURCE_REVISION:-$(git -C "$repo" rev-parse HEAD)}" --out "$made"
+    cp "$made/$(basename "$dmg")" "$dmg"
     mkdir -p "$dest"
     cp "$dmg" "$dest/"
     swift_version="$(swift --version 2>&1 | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))')"
@@ -40,7 +40,7 @@ JSON
     cat "$dest/build-identity.json"
     ;;
   check)
-    cand="$dest/SliceApp_0.1.0_arm64.dmg"
+    cand="$dest/SliceApp_0.1.0_aarch64-unsigned.dmg"
     [[ -f "$cand" ]] || { echo "::error::candidate DMG missing: $cand"; exit 1; }
     expected="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dmgSha256"])' "$dest/build-identity.json")"
     actual="$(shasum -a 256 "$cand" | cut -d' ' -f1)"
