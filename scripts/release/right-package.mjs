@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RIGHTKIT_COMMIT = "db536b7001027590b43960e168e1088c49fcb45a";
+const RIGHTKIT_COMMIT = "e0f8787b7a695a0b887d47be5d0b2bbe2644bb92";
 let built;
 
 function find() {
