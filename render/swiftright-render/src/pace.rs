@@ -10,6 +10,7 @@
 //!     a missed vblank in the displayed stream;
 //!   * `msUntilRenderComplete` is 6.1 ms at the median on that machine (the copy of 13 MB over PCIe), p90 7.4, p99 11.1;
 //!   * so a present later than about 5-7 ms into the period misses its vblank whenever the GPU side has a normal hiccup.
+//!
 //! The first pacing version waited a fixed 5.5 ms after the (late-delivered) WM_PAINT, because `DwmGetCompositionTimingInfo`
 //! fails on this host (0x88980090 for a NULL and for any window handle: the timing API wants a queued present) and the
 //! fallback timer started from the WM_PAINT arrival, which itself jitters by several ms when the UI thread is busy: a quarter
@@ -221,7 +222,7 @@ fn edge_thread(hwnd: usize, phase_us: u64) {
         EDGE_QPC.store(now, SeqCst);
         EDGES.fetch_add(1, SeqCst);
         n += 1;
-        if n % 60 == 0 {
+        if n.is_multiple_of(60) {
             trace::memory_sample();
         }
         let phase = PHASE_US.load(SeqCst);

@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::Arc;
 
 use gpui::{
-    font, px, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Rgba, SharedString,
+    font, px, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, SharedString,
     TextRun, WindowTextSystem, WrappedLine,
 };
 
@@ -56,13 +56,10 @@ pub struct Measured {
 /// One shaped sub-run (same gpui font id) of a `Measured` text, recorded at shaping time.
 #[derive(Clone, Debug, Default)]
 pub struct RunRec {
-    pub font_id: usize,
     /// The run is drawn with the requested family. gpui reports a run's font id by FACE identity (postscript name, weight, style),
     /// which may be an id another request created, so ids are not compared: `TextSystem::get_font_for_id` gives the requested
     /// Font behind an id (None for a face gpui picked by fallback, F0 trace) and its family is compared with the request's.
     pub primary: bool,
-    /// The family of the requested Font behind this run's font id, if there is one.
-    pub req_family: Option<String>,
     /// Byte range in the run text.
     pub utf8_start: u32,
     pub utf8_len: u32,
@@ -99,7 +96,6 @@ pub struct MeasuredExt {
     pub track_dip: f32,
     /// 0xRRGGBBAA, for glyph-positioned painting.
     pub color: u32,
-    pub font_size: f32,
     /// Mac multi-line rule (G75b): every visual line is painted at its reported (snapped) top instead of advancing by the line height.
     pub mac_lines: bool,
 }
@@ -361,10 +357,12 @@ impl<T: Retained> TextCacheOf<T> {
     }
 
     /// Estimated retained bytes (never above CACHE_BYTES).
+    #[cfg(test)]
     pub fn bytes(&self) -> usize {
         self.bytes
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.map.len()
     }
@@ -593,7 +591,7 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
     let g = scale / k;
     let lh = r.line_height;
     let line_px = lh * scale;
-    let mac = r.ext.map_or(false, |e| e.baseline_dip.is_some());
+    let mac = r.ext.is_some_and(|e| e.baseline_dip.is_some());
     let chars: Vec<char> = r.text.chars().collect();
 
     if r.text.is_empty() {
@@ -626,7 +624,6 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
             ext: MeasuredExt {
                 track_dip: r.ext.map_or(0.0, |e| e.track_dip),
                 color: r.color,
-                font_size: r.font_size,
                 face: face_req(r),
                 ..Default::default()
             },
@@ -634,7 +631,7 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
     }
 
     let f = build_font(r);
-    let color: Hsla = Rgba::from(gpui::rgba(r.color)).into();
+    let color: Hsla = gpui::rgba(r.color).into();
     let run = TextRun {
         len: r.text.len(),
         font: f,
@@ -718,11 +715,9 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
                 .get_font_for_id(run.font_id)
                 .map(|f| f.family.to_string());
             run_recs.push(RunRec {
-                font_id: run.font_id.0,
                 primary: req_family
                     .as_deref()
-                    .map_or(false, |f| f.eq_ignore_ascii_case(r.family)),
-                req_family,
+                    .is_some_and(|f| f.eq_ignore_ascii_case(r.family)),
                 utf8_start: (para_base + lo) as u32,
                 utf8_len: (hi + hi_len - lo) as u32,
                 glyphs: run.glyphs.len() as u32,
@@ -881,7 +876,6 @@ fn shape_once(ts: &WindowTextSystem, r: &Request, key: u64) -> Result<Measured, 
             face: face_req(r),
             track_dip: r.ext.map_or(0.0, |e| e.track_dip),
             color: r.color,
-            font_size: r.font_size,
             mac_lines: mac,
         },
     })
@@ -913,7 +907,7 @@ mod baseline_tests {
     #[test]
     fn baseline_is_rounded_ascent_from_line_top() {
         // Tinos 18 DIP at 2.5x: asc 16.04, desc 3.89, host line height 20 (round(asc)+round(desc)); CoreText baseline = 16 DIP = 40 px.
-        let (b, dy) = baseline_placement(20.0, 16.0400391, 3.8935547, 16.0400391, 2.5);
+        let (b, dy) = baseline_placement(20.0, 16.040_04, 3.8935547, 16.040_04, 2.5);
         assert_eq!(b, 40.0);
         // GPUI baseline = 0.0332 + 16.04 = 16.0732 DIP; the shift lands it on 16 DIP.
         assert!(((16.0732 * 2.5) + dy - 40.0).abs() < 0.01);
@@ -922,10 +916,10 @@ mod baseline_tests {
     #[test]
     fn font_gap_in_line_height_goes_below_the_text() {
         // Line height with the 0.76 DIP gap included: baseline still at the ascent, not half a gap lower.
-        let (b, dy) = baseline_placement(20.698242, 16.0400391, 3.8935547, 16.0400391, 2.5);
+        let (b, dy) = baseline_placement(20.698242, 16.040_04, 3.8935547, 16.040_04, 2.5);
         assert_eq!(b, 40.0);
         assert!(dy < 0.0);
-        let gpui_baseline_px = ((20.698242 - 19.9335938) / 2.0 + 16.0400391) * 2.5;
+        let gpui_baseline_px = ((20.698242 - 19.933_594) / 2.0 + 16.040_04) * 2.5;
         assert!((gpui_baseline_px + dy - 40.0).abs() < 0.01);
     }
 
@@ -946,9 +940,9 @@ mod baseline_gpui_ascent_tests {
     #[test]
     fn gpui_ascent_larger_than_coretext_is_compensated() {
         // DirectWrite/GPUI ascent 17 DIP, CoreText 16.04: the baseline still lands at 16 DIP = 40 px.
-        let (b, dy) = baseline_placement(20.0, 17.0, 3.8935547, 16.0400391, 2.5);
+        let (b, dy) = baseline_placement(20.0, 17.0, 3.8935547, 16.040_04, 2.5);
         assert_eq!(b, 40.0);
-        let gpui_px = ((20.0 - 20.8935547) / 2.0 + 17.0) * 2.5;
+        let gpui_px = ((20.0 - 20.893_555) / 2.0 + 17.0) * 2.5;
         assert!((gpui_px + dy - 40.0).abs() < 0.01);
     }
 }

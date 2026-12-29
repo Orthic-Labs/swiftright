@@ -62,11 +62,13 @@ pub(crate) fn table(b: &[u8], face_off: usize, tag: &[u8; 4]) -> Option<(usize, 
 fn decode_name(raw: &[u8], platform: u16) -> Option<String> {
     match platform {
         0 | 3 => {
-            if raw.len() % 2 != 0 {
+            if !raw.len().is_multiple_of(2) {
                 return None;
             }
             let u: Vec<u16> = raw
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| u16::from_be_bytes([c[0], c[1]]))
                 .collect();
             String::from_utf16(&u).ok()
@@ -120,7 +122,7 @@ fn family_name(b: &[u8], face_off: usize) -> Option<String> {
                 0 => 2,
                 _ => 3,
             });
-        if best.as_ref().map_or(true, |(r0, _)| rank < *r0) {
+        if best.as_ref().is_none_or(|(r0, _)| rank < *r0) {
             best = Some((rank, s));
         }
     }
@@ -165,7 +167,7 @@ fn name_id_string(b: &[u8], face_off: usize, want: u16) -> Option<String> {
             0 => 2,
             _ => 3,
         };
-        if best.as_ref().map_or(true, |(r0, _)| rank < *r0) {
+        if best.as_ref().is_none_or(|(r0, _)| rank < *r0) {
             best = Some((rank, s));
         }
     }
@@ -272,7 +274,7 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
         msg.push(0);
     }
     msg.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
-    for chunk in msg.chunks_exact(64) {
+    for chunk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([
@@ -461,7 +463,7 @@ mod tests {
     #[test]
     fn tinos_hhea_is_coretext_ascent_descent() {
         let (a, d) = parse(TINOS).unwrap().hhea_em.unwrap();
-        assert!((a * 18.0 - 16.040039).abs() < 1e-4 && (d * 18.0 - 3.8935547).abs() < 1e-4);
+        assert!((a * 18.0 - 16.040_04).abs() < 1e-4 && (d * 18.0 - 3.8935547).abs() < 1e-4);
     }
 
     #[test]

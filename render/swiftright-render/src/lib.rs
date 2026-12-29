@@ -54,8 +54,10 @@ fn arch_bytes() -> [u8; 16] {
     a
 }
 
+/// # Safety
+/// `out` must be null or valid for writing a `BootstrapInfo`.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query(out: *mut BootstrapInfo, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query(out: *mut BootstrapInfo, caller_size: u32) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfo>() as u32;
         if out.is_null() || caller_size < need {
@@ -88,8 +90,10 @@ pub extern "C" fn swr_bootstrap_query(out: *mut BootstrapInfo, caller_size: u32)
     })
 }
 
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api(out: *mut Api, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api(out: *mut Api, caller_size: u32) -> Status {
     guard!({
         if out.is_null() || (caller_size as usize) < std::mem::size_of::<Api>() {
             return E_ABI;
@@ -123,8 +127,14 @@ pub extern "C" fn swr_get_api(out: *mut Api, caller_size: u32) -> Status {
 /// Rev 0.7 discovery (additive): the 0.6 fields exactly as `swr_bootstrap_query` reports them
 /// except abi_minor 7, api_table_size 152 and fn_count 18, plus the two font size words. The
 /// legacy export above is untouched, so a 0.6 host never sees any of this.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v07(out: *mut BootstrapInfoV07, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v07(
+    out: *mut BootstrapInfoV07,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV07>() as u32;
         if out.is_null() || caller_size < need {
@@ -164,8 +174,11 @@ pub extern "C" fn swr_bootstrap_query_v07(out: *mut BootstrapInfoV07, caller_siz
 }
 
 /// Rev 0.7 function table: the 16 legacy pointers (same functions) + font_register/font_resolve.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v07(out: *mut ApiV07, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v07(out: *mut ApiV07, caller_size: u32) -> Status {
     guard!({
         if out.is_null() || (caller_size as usize) < std::mem::size_of::<ApiV07>() {
             return E_ABI;
@@ -201,8 +214,15 @@ pub extern "C" fn swr_get_api_v07(out: *mut ApiV07, caller_size: u32) -> Status 
 /// Rev 0.7. Registers one TTF/OTF/TTC (borrowed bytes, copied and retained for the process:
 /// GPUI 0.2.2 cannot remove a font) into GPUI's DirectWrite text system so `font(<family>)`
 /// resolves to these bytes. UI thread, window must exist (call from `ready`).
+///
+/// # Safety
+/// `bytes` must be null or readable for `len` bytes; `out` null or a valid `FontInfo`.
 #[no_mangle]
-pub extern "C" fn swr_font_register(bytes: *const u8, len: u64, out: *mut FontInfo) -> Status {
+pub unsafe extern "C" fn swr_font_register(
+    bytes: *const u8,
+    len: u64,
+    out: *mut FontInfo,
+) -> Status {
     guard!({
         if bytes.is_null() || out.is_null() || len == 0 {
             return E_BAD_ARG;
@@ -263,8 +283,12 @@ pub extern "C" fn swr_font_register(bytes: *const u8, len: u64, out: *mut FontIn
 }
 
 /// Rev 0.7. Where would `family` be shaped from? Never shapes, never registers.
+///
+/// # Safety
+/// `family` must be null or readable for `family_len` bytes; `out` null or a valid
+/// `FontResolution`.
 #[no_mangle]
-pub extern "C" fn swr_font_resolve(
+pub unsafe extern "C" fn swr_font_resolve(
     family: *const u8,
     family_len: u32,
     out: *mut FontResolution,
@@ -309,8 +333,11 @@ pub extern "C" fn swr_font_resolve(
 }
 
 /// Blocks on the calling thread: opens the window, runs the loop.
+///
+/// # Safety
+/// `opts` and `cb` must be null or valid as swiftright.h describes, including what they point to.
 #[no_mangle]
-pub extern "C" fn swr_run(opts: *const RunOptions, cb: *const HostCallbacks) -> Status {
+pub unsafe extern "C" fn swr_run(opts: *const RunOptions, cb: *const HostCallbacks) -> Status {
     guard!({
         if opts.is_null() || cb.is_null() {
             return E_BAD_ARG;
@@ -386,8 +413,10 @@ pub extern "C" fn swr_window_request_close(window: u64) -> Status {
     })
 }
 
+/// # Safety
+/// `out` must be null or valid for writing a `WindowMetrics`.
 #[no_mangle]
-pub extern "C" fn swr_window_get_metrics(window: u64, out: *mut WindowMetrics) -> Status {
+pub unsafe extern "C" fn swr_window_get_metrics(window: u64, out: *mut WindowMetrics) -> Status {
     guard!({
         if out.is_null() {
             return E_BAD_ARG;
@@ -412,8 +441,11 @@ pub extern "C" fn swr_window_get_metrics(window: u64, out: *mut WindowMetrics) -
     })
 }
 
+/// # Safety
+/// `t` must be null or a transaction of `struct_size` bytes whose tables are readable for their
+/// counts.
 #[no_mangle]
-pub extern "C" fn swr_commit(t: *const Transaction) -> Status {
+pub unsafe extern "C" fn swr_commit(t: *const Transaction) -> Status {
     guard!({
         if t.is_null() {
             return E_BAD_ARG;
@@ -570,8 +602,14 @@ unsafe fn utf8<'a>(p: *const std::ffi::c_char, len: u32) -> Result<&'a str, Stat
         .map_err(|_| E_BAD_ARG)
 }
 
+/// # Safety
+/// `req` must be null or a valid request with readable strings and `lines_out`; `out` null or
+/// writable.
 #[no_mangle]
-pub extern "C" fn swr_measure_text(req: *const MeasureRequest, out: *mut MeasureResult) -> Status {
+pub unsafe extern "C" fn swr_measure_text(
+    req: *const MeasureRequest,
+    out: *mut MeasureResult,
+) -> Status {
     guard!({
         if req.is_null() || out.is_null() {
             return E_BAD_ARG;
@@ -662,8 +700,8 @@ fn measure_core(r: &MeasureRequest, ext: Option<&text::Ext>, out: &mut MeasureRe
     unsafe {
         if !r.lines_out.is_null() {
             let n = (r.lines_cap as usize).min(m.lines.len());
-            for i in 0..n {
-                *r.lines_out.add(i) = m.lines[i];
+            for (i, line) in m.lines.iter().enumerate().take(n) {
+                *r.lines_out.add(i) = *line;
             }
         }
     }
@@ -688,8 +726,10 @@ fn measure_core(r: &MeasureRequest, ext: Option<&text::Ext>, out: &mut MeasureRe
     SWR_OK
 }
 
+/// # Safety
+/// `cells` must be writable for `cap` entries; `count` null or writable.
 #[no_mangle]
-pub extern "C" fn swr_text_run_cells(
+pub unsafe extern "C" fn swr_text_run_cells(
     run: u64,
     cells: *mut CharCell,
     cap: u32,
@@ -720,8 +760,11 @@ pub extern "C" fn swr_text_run_cells(
 /// Rev 0.14. Glyph outlines of a retained run, in the same unit and origin as `swr_text_run_cells` (physical px of the run's
 /// measurement scale, origin at the run's top-left, y down). Two-call convention: `*cmd_count` and `*pt_count` always receive the full
 /// totals (`pt_count` counts POINTS, x/y float pairs); only up to `cmd_cap` commands and `pt_cap` points are copied.
+///
+/// # Safety
+/// `cmds` and `pts` must be writable for `cmd_cap` and `pt_cap`; the counts null or writable.
 #[no_mangle]
-pub extern "C" fn swr_text_run_outline(
+pub unsafe extern "C" fn swr_text_run_outline(
     run: u64,
     cmds: *mut u8,
     cmd_cap: u32,
@@ -776,8 +819,10 @@ pub extern "C" fn swr_text_run_release(run: u64) -> Status {
     })
 }
 
+/// # Safety
+/// `out` must be null or valid for writing an `Event`.
 #[no_mangle]
-pub extern "C" fn swr_event_pop(out: *mut Event) -> Status {
+pub unsafe extern "C" fn swr_event_pop(out: *mut Event) -> Status {
     guard!({
         if out.is_null() {
             return E_BAD_ARG;
@@ -817,8 +862,10 @@ pub extern "C" fn swr_request_ticks(window: u64, on: i32) -> Status {
     })
 }
 
+/// # Safety
+/// `req` must be null or a valid request whose strings and items are readable.
 #[no_mangle]
-pub extern "C" fn swr_request_modal(window: u64, req: *const ModalRequest) -> Status {
+pub unsafe extern "C" fn swr_request_modal(window: u64, req: *const ModalRequest) -> Status {
     guard!({
         if req.is_null() {
             return E_BAD_ARG;
@@ -919,8 +966,11 @@ pub extern "C" fn swr_request_modal(window: u64, req: *const ModalRequest) -> St
 }
 
 /// Rev 0.6. UI thread only. Copies RGBA8 pixels into a retained, generation-tagged image.
+///
+/// # Safety
+/// `rgba` must be null or readable for `height` rows of `stride` bytes; `out` null or writable.
 #[no_mangle]
-pub extern "C" fn swr_image_register(
+pub unsafe extern "C" fn swr_image_register(
     rgba: *const u8,
     width: u32,
     height: u32,
@@ -955,7 +1005,7 @@ pub extern "C" fn swr_image_register(
             let line = unsafe {
                 std::slice::from_raw_parts(rgba.add((y * stride) as usize), row as usize)
             };
-            for p in line.chunks_exact(4) {
+            for p in line.as_chunks::<4>().0 {
                 px.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
             }
         }
@@ -995,11 +1045,13 @@ pub extern "C" fn swr_image_release(image: u64) -> Status {
 
 #[no_mangle]
 pub extern "C" fn swr_selftest_reentry() -> Status {
-    guard!({ rt::selftest_reentry() })
+    guard!(rt::selftest_reentry())
 }
 
+/// # Safety
+/// `out` must be null or valid for writing a `Stats`.
 #[no_mangle]
-pub extern "C" fn swr_get_stats(out: *mut Stats) -> Status {
+pub unsafe extern "C" fn swr_get_stats(out: *mut Stats) -> Status {
     guard!({
         if out.is_null() {
             return E_BAD_ARG;
@@ -1067,8 +1119,14 @@ fn bootstrap_v07_with(minor: u32, api_table_size: u32, fn_count: u32) -> Bootstr
 
 /// Rev 0.8 discovery: the 0.7 view at identical offsets (abi_minor 8, 184-byte table, 22 functions) + the 0.8 size words.
 /// The legacy and `_v07` exports are untouched, so a 0.6 or 0.7 host never sees any of this.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v08(out: *mut BootstrapInfoV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v08(
+    out: *mut BootstrapInfoV08,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV08>() as u32;
         if out.is_null() || caller_size < need {
@@ -1095,8 +1153,14 @@ pub extern "C" fn swr_bootstrap_query_v08(out: *mut BootstrapInfoV08, caller_siz
 
 /// Rev 0.9 discovery (additive): the 0.8 view at identical offsets (abi_minor 9; the 184-byte table and 22 functions are the 0.8 ones)
 /// + the range entry and v09 transaction sizes. The legacy, `_v07` and `_v08` exports are untouched.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v09(out: *mut BootstrapInfoV09, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v09(
+    out: *mut BootstrapInfoV09,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV09>() as u32;
         if out.is_null() || caller_size < need {
@@ -1126,8 +1190,14 @@ pub extern "C" fn swr_bootstrap_query_v09(out: *mut BootstrapInfoV09, caller_siz
 
 /// Rev 0.10 discovery (additive): the 0.9 view at identical offsets (abi_minor 10; the 184-byte table and 22 functions are the 0.8
 /// ones) + the run options v10 size. The legacy, `_v07`, `_v08` and `_v09` exports are untouched.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v10(out: *mut BootstrapInfoV10, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v10(
+    out: *mut BootstrapInfoV10,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV10>() as u32;
         if out.is_null() || caller_size < need {
@@ -1157,8 +1227,14 @@ pub extern "C" fn swr_bootstrap_query_v10(out: *mut BootstrapInfoV10, caller_siz
 
 /// Rev 0.11 discovery (additive): the 0.10 view at identical offsets (abi_minor 11; the 184-byte table and 22 functions are the
 /// 0.8 ones) + the wheel delta. The legacy and `_v07` to `_v10` exports are untouched.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v11(out: *mut BootstrapInfoV11, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v11(
+    out: *mut BootstrapInfoV11,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV11>() as u32;
         if out.is_null() || caller_size < need {
@@ -1188,8 +1264,14 @@ pub extern "C" fn swr_bootstrap_query_v11(out: *mut BootstrapInfoV11, caller_siz
 
 /// Rev 0.12 discovery (additive): the 0.11 view at identical offsets (abi_minor 12; the 184-byte table and 22 functions are the
 /// 0.8 ones) + the path entry and transaction sizes. A renderer that exports this symbol paints SWR_PRIM_PATH and path clips.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v12(out: *mut BootstrapInfoV12, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v12(
+    out: *mut BootstrapInfoV12,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV12>() as u32;
         if out.is_null() || caller_size < need {
@@ -1219,8 +1301,14 @@ pub extern "C" fn swr_bootstrap_query_v12(out: *mut BootstrapInfoV12, caller_siz
 
 /// Rev 0.13 discovery (additive): the 0.12 view at identical offsets (abi_minor 13; the 184-byte table and 22 functions are the
 /// 0.8 ones) + the accessibility extras entry and transaction sizes. A renderer that exports this symbol reads the extras table.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v13(out: *mut BootstrapInfoV13, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v13(
+    out: *mut BootstrapInfoV13,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV13>() as u32;
         if out.is_null() || caller_size < need {
@@ -1250,8 +1338,14 @@ pub extern "C" fn swr_bootstrap_query_v13(out: *mut BootstrapInfoV13, caller_siz
 
 /// Rev 0.14 discovery (additive): the 0.13 view at identical offsets (abi_minor 14; api_table_size 192 and fn_count 23: the 0.8 table +
 /// `text_run_outline`) + the capability word.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_bootstrap_query_v14(out: *mut BootstrapInfoV14, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_bootstrap_query_v14(
+    out: *mut BootstrapInfoV14,
+    caller_size: u32,
+) -> Status {
     guard!({
         let need = std::mem::size_of::<BootstrapInfoV14>() as u32;
         if out.is_null() || caller_size < need {
@@ -1286,8 +1380,11 @@ pub extern "C" fn swr_bootstrap_query_v14(out: *mut BootstrapInfoV14, caller_siz
 
 /// Rev 0.14 function table: the 0.8 table at identical offsets + `text_run_outline` (192 bytes). A caller that passes only
 /// `sizeof(swr_api_v08)` (184) still gets the 0.8 table, so a host can ask for either; below 184 is SWR_E_ABI.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v14(out: *mut ApiV14, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v14(out: *mut ApiV14, caller_size: u32) -> Status {
     guard!({
         if out.is_null() || (caller_size as usize) < std::mem::size_of::<ApiV08>() {
             return E_ABI;
@@ -1308,38 +1405,56 @@ pub extern "C" fn swr_get_api_v14(out: *mut ApiV14, caller_size: u32) -> Status 
 }
 
 /// Rev 0.13 function table: identical to the 0.8 table (no new functions; the extras table travels in the transaction).
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v13(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v13(out: *mut ApiV08, caller_size: u32) -> Status {
     swr_get_api_v08(out, caller_size)
 }
 
 /// Rev 0.12 function table: identical to the 0.8 table (no new functions; the path table travels in the transaction).
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v12(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v12(out: *mut ApiV08, caller_size: u32) -> Status {
     swr_get_api_v08(out, caller_size)
 }
 
 /// Rev 0.11 function table: identical to the 0.8 table (no new functions; the wheel opt-in is a run-options flag).
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v11(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v11(out: *mut ApiV08, caller_size: u32) -> Status {
     swr_get_api_v08(out, caller_size)
 }
 
 /// Rev 0.10 function table: identical to the 0.8 table (no new functions; the scale travels in the run options).
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v10(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v10(out: *mut ApiV08, caller_size: u32) -> Status {
     swr_get_api_v08(out, caller_size)
 }
 
 /// Rev 0.9 function table: identical to the 0.8 table (no new functions).
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v09(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v09(out: *mut ApiV08, caller_size: u32) -> Status {
     swr_get_api_v08(out, caller_size)
 }
 
 /// Rev 0.8 function table: the 18 legacy/0.7 pointers (same functions) + the four 0.8 entries.
+///
+/// # Safety
+/// `out` must be null or valid for writing `caller_size` bytes.
 #[no_mangle]
-pub extern "C" fn swr_get_api_v08(out: *mut ApiV08, caller_size: u32) -> Status {
+pub unsafe extern "C" fn swr_get_api_v08(out: *mut ApiV08, caller_size: u32) -> Status {
     guard!({
         if out.is_null() || (caller_size as usize) < std::mem::size_of::<ApiV08>() {
             return E_ABI;
@@ -1542,8 +1657,11 @@ fn prepare(r: &MeasureRequestV08, family: &str) -> Result<Prepared, Status> {
 
 /// Rev 0.8. UI thread only. The 0.6 request plus weight, italic, tracking, kerning, OpenType features, a simulation policy,
 /// system fallback families and a baseline offset. A request that breaks a limit is rejected whole.
+///
+/// # Safety
+/// `req` must be null or a valid request with readable strings and tables; `out` null or valid.
 #[no_mangle]
-pub extern "C" fn swr_measure_text_v08(
+pub unsafe extern "C" fn swr_measure_text_v08(
     req: *const MeasureRequestV08,
     out: *mut MeasureResultV08,
 ) -> Status {
@@ -1718,8 +1836,11 @@ fn build_run_faces(m: &text::Measured) -> Vec<RunFace> {
 }
 
 /// Rev 0.8. The faces of a retained run, per shaped sub-run. `*count` is always the total; `cap` entries are written.
+///
+/// # Safety
+/// `out` must be writable for `cap` entries; `count` null or writable.
 #[no_mangle]
-pub extern "C" fn swr_text_run_faces(
+pub unsafe extern "C" fn swr_text_run_faces(
     run: u64,
     out: *mut RunFace,
     cap: u32,
@@ -1764,8 +1885,11 @@ fn fill_metrics(out: &mut FaceMetrics, m: &faces::RawMetrics) {
 
 /// Rev 0.8. The face a request resolves to. Bundled families answer from the registered bytes, installed ones from
 /// DirectWrite. No window and no UI thread needed (it never touches gpui). An unknown family is SWR_OK with FACE_FOUND clear.
+///
+/// # Safety
+/// `family` must be null or readable for `family_len` bytes; `out` null or a valid `FaceMetrics`.
 #[no_mangle]
-pub extern "C" fn swr_font_face_metrics(
+pub unsafe extern "C" fn swr_font_face_metrics(
     family: *const u8,
     family_len: u32,
     weight: u32,
@@ -1893,8 +2017,11 @@ fn system_fonts() -> Result<SystemFonts, Status> {
 }
 
 /// Rev 0.8. Which of the families the host's font mapping asks about are installed, with versions. No window needed.
+///
+/// # Safety
+/// `out` must be null or a valid `SystemFonts`.
 #[no_mangle]
-pub extern "C" fn swr_system_font_info(out: *mut SystemFonts) -> Status {
+pub unsafe extern "C" fn swr_system_font_info(out: *mut SystemFonts) -> Status {
     guard!({
         if out.is_null() {
             return E_BAD_ARG;
@@ -1911,6 +2038,10 @@ pub extern "C" fn swr_system_font_info(out: *mut SystemFonts) -> Status {
         }
     })
 }
+
+// Keep the type referenced so a future unused-warning does not hide ABI drift.
+#[allow(dead_code)]
+fn _abi_anchor(_: *mut c_void) {}
 
 #[cfg(test)]
 mod v08_tests {
@@ -2008,10 +2139,12 @@ mod v08_tests {
     fn bootstrap_v10_extends_v09_and_reports_minor_10() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v10(
-                b.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV10>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v10(
+                    b.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV10>() as u32,
+                )
+            },
             SWR_OK
         );
         let b = unsafe { b.assume_init() };
@@ -2021,31 +2154,38 @@ mod v08_tests {
         // The 0.9 and 0.8 views are untouched and the table is the 0.8 one.
         let mut v9 = std::mem::MaybeUninit::<BootstrapInfoV09>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v09(
-                v9.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV09>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v09(
+                    v9.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV09>() as u32,
+                )
+            },
             SWR_OK
         );
         assert_eq!(unsafe { v9.assume_init() }.v08.v07.base.abi_minor, 9);
         assert_eq!(b.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v09.v08.v07.base.fn_count, 22);
         assert_eq!(
-            swr_bootstrap_query_v10(std::ptr::null_mut(), 136),
+            unsafe { swr_bootstrap_query_v10(std::ptr::null_mut(), 136) },
             E_BAD_ARG
         );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
-        assert_eq!(swr_bootstrap_query_v10(small.as_mut_ptr(), 128), E_BAD_ARG);
+        assert_eq!(
+            unsafe { swr_bootstrap_query_v10(small.as_mut_ptr(), 128) },
+            E_BAD_ARG
+        );
     }
 
     #[test]
     fn bootstrap_v11_extends_v10_and_reports_minor_11() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v11(
-                b.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV11>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v11(
+                    b.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV11>() as u32,
+                )
+            },
             SWR_OK
         );
         let b = unsafe { b.assume_init() };
@@ -2055,31 +2195,38 @@ mod v08_tests {
         // The 0.10 view is untouched and the table is the 0.8 one.
         let mut v10 = std::mem::MaybeUninit::<BootstrapInfoV10>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v10(
-                v10.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV10>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v10(
+                    v10.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV10>() as u32,
+                )
+            },
             SWR_OK
         );
         assert_eq!(unsafe { v10.assume_init() }.v09.v08.v07.base.abi_minor, 10);
         assert_eq!(b.v10.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v10.v09.v08.v07.base.fn_count, 22);
         assert_eq!(
-            swr_bootstrap_query_v11(std::ptr::null_mut(), 144),
+            unsafe { swr_bootstrap_query_v11(std::ptr::null_mut(), 144) },
             E_BAD_ARG
         );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
-        assert_eq!(swr_bootstrap_query_v11(small.as_mut_ptr(), 136), E_BAD_ARG);
+        assert_eq!(
+            unsafe { swr_bootstrap_query_v11(small.as_mut_ptr(), 136) },
+            E_BAD_ARG
+        );
     }
 
     #[test]
     fn bootstrap_v12_extends_v11_and_reports_minor_12() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v12(
-                b.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV12>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v12(
+                    b.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV12>() as u32,
+                )
+            },
             SWR_OK
         );
         let b = unsafe { b.assume_init() };
@@ -2090,10 +2237,12 @@ mod v08_tests {
         // The 0.11 view is untouched and the table is the 0.8 one.
         let mut v11 = std::mem::MaybeUninit::<BootstrapInfoV11>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v11(
-                v11.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV11>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v11(
+                    v11.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV11>() as u32,
+                )
+            },
             SWR_OK
         );
         assert_eq!(
@@ -2103,21 +2252,26 @@ mod v08_tests {
         assert_eq!(b.v11.v10.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(b.v11.v10.v09.v08.v07.base.fn_count, 22);
         assert_eq!(
-            swr_bootstrap_query_v12(std::ptr::null_mut(), 152),
+            unsafe { swr_bootstrap_query_v12(std::ptr::null_mut(), 152) },
             E_BAD_ARG
         );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
-        assert_eq!(swr_bootstrap_query_v12(small.as_mut_ptr(), 144), E_BAD_ARG);
+        assert_eq!(
+            unsafe { swr_bootstrap_query_v12(small.as_mut_ptr(), 144) },
+            E_BAD_ARG
+        );
     }
 
     #[test]
     fn bootstrap_v13_extends_v12_and_reports_minor_13() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v13(
-                b.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV13>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v13(
+                    b.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV13>() as u32,
+                )
+            },
             SWR_OK
         );
         let b = unsafe { b.assume_init() };
@@ -2131,10 +2285,12 @@ mod v08_tests {
         // The 0.12 view still reports 12.
         let mut v12 = std::mem::MaybeUninit::<BootstrapInfoV12>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v12(
-                v12.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV12>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v12(
+                    v12.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV12>() as u32,
+                )
+            },
             SWR_OK
         );
         assert_eq!(
@@ -2149,21 +2305,26 @@ mod v08_tests {
             12
         );
         assert_eq!(
-            swr_bootstrap_query_v13(std::ptr::null_mut(), 160),
+            unsafe { swr_bootstrap_query_v13(std::ptr::null_mut(), 160) },
             E_BAD_ARG
         );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
-        assert_eq!(swr_bootstrap_query_v13(small.as_mut_ptr(), 152), E_BAD_ARG);
+        assert_eq!(
+            unsafe { swr_bootstrap_query_v13(small.as_mut_ptr(), 152) },
+            E_BAD_ARG
+        );
     }
 
     #[test]
     fn bootstrap_v14_extends_v13_reports_minor_14_and_the_outline_capability() {
         let mut b = std::mem::MaybeUninit::<BootstrapInfoV14>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v14(
-                b.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV14>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v14(
+                    b.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV14>() as u32,
+                )
+            },
             SWR_OK
         );
         let b = unsafe { b.assume_init() };
@@ -2178,44 +2339,49 @@ mod v08_tests {
         // The 0.13 view still reports 13 and the 184-byte table.
         let mut v13 = std::mem::MaybeUninit::<BootstrapInfoV13>::uninit();
         assert_eq!(
-            swr_bootstrap_query_v13(
-                v13.as_mut_ptr(),
-                std::mem::size_of::<BootstrapInfoV13>() as u32
-            ),
+            unsafe {
+                swr_bootstrap_query_v13(
+                    v13.as_mut_ptr(),
+                    std::mem::size_of::<BootstrapInfoV13>() as u32,
+                )
+            },
             SWR_OK
         );
         let v13 = unsafe { v13.assume_init() };
         assert_eq!(v13.v12.v11.v10.v09.v08.v07.base.abi_minor, 13);
         assert_eq!(v13.v12.v11.v10.v09.v08.v07.base.api_table_size, 184);
         assert_eq!(
-            swr_bootstrap_query_v14(std::ptr::null_mut(), 168),
+            unsafe { swr_bootstrap_query_v14(std::ptr::null_mut(), 168) },
             E_BAD_ARG
         );
         let mut small = std::mem::MaybeUninit::<BootstrapInfoV14>::uninit();
-        assert_eq!(swr_bootstrap_query_v14(small.as_mut_ptr(), 160), E_BAD_ARG);
+        assert_eq!(
+            unsafe { swr_bootstrap_query_v14(small.as_mut_ptr(), 160) },
+            E_BAD_ARG
+        );
     }
 
     #[test]
     fn api_v14_table_adds_the_outline_entry_and_keeps_the_08_prefix() {
         let mut t = std::mem::MaybeUninit::<ApiV14>::zeroed();
         assert_eq!(
-            swr_get_api_v14(t.as_mut_ptr(), std::mem::size_of::<ApiV14>() as u32),
+            unsafe { swr_get_api_v14(t.as_mut_ptr(), std::mem::size_of::<ApiV14>() as u32) },
             SWR_OK
         );
         let t = unsafe { t.assume_init() };
         assert_eq!(t.v08.struct_size, 192);
-        assert!(t.text_run_outline as usize == swr_text_run_outline as usize);
-        assert!(t.v08.text_run_cells as usize == swr_text_run_cells as usize);
+        assert!(t.text_run_outline as usize == swr_text_run_outline as *const () as usize);
+        assert!(t.v08.text_run_cells as usize == swr_text_run_cells as *const () as usize);
         // A 184-byte caller gets the 0.8 table only; smaller is E_ABI.
         let mut small = std::mem::MaybeUninit::<ApiV08>::zeroed();
         assert_eq!(
-            swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 184),
+            unsafe { swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 184) },
             SWR_OK
         );
         assert_eq!(unsafe { small.assume_init() }.struct_size, 184);
-        assert_eq!(swr_get_api_v14(std::ptr::null_mut(), 192), E_ABI);
+        assert_eq!(unsafe { swr_get_api_v14(std::ptr::null_mut(), 192) }, E_ABI);
         assert_eq!(
-            swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 176),
+            unsafe { swr_get_api_v14(small.as_mut_ptr() as *mut ApiV14, 176) },
             E_ABI
         );
     }
@@ -2226,64 +2392,74 @@ mod v08_tests {
         let mut p = 0u32;
         let mut c = [0u8; 4];
         assert_eq!(
-            swr_text_run_outline(
-                1,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                &mut p
-            ),
+            unsafe {
+                swr_text_run_outline(
+                    1,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    &mut p,
+                )
+            },
             E_BAD_ARG
         );
         assert_eq!(
-            swr_text_run_outline(
-                1,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                &mut n,
-                std::ptr::null_mut()
-            ),
+            unsafe {
+                swr_text_run_outline(
+                    1,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut n,
+                    std::ptr::null_mut(),
+                )
+            },
             E_BAD_ARG
         );
         assert_eq!(
-            swr_text_run_outline(
-                1,
-                std::ptr::null_mut(),
-                4,
-                std::ptr::null_mut(),
-                0,
-                &mut n,
-                &mut p
-            ),
+            unsafe {
+                swr_text_run_outline(
+                    1,
+                    std::ptr::null_mut(),
+                    4,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut n,
+                    &mut p,
+                )
+            },
             E_BAD_ARG
         );
         assert_eq!(
-            swr_text_run_outline(
-                1,
-                c.as_mut_ptr(),
-                4,
-                std::ptr::null_mut(),
-                2,
-                &mut n,
-                &mut p
-            ),
+            unsafe {
+                swr_text_run_outline(
+                    1,
+                    c.as_mut_ptr(),
+                    4,
+                    std::ptr::null_mut(),
+                    2,
+                    &mut n,
+                    &mut p,
+                )
+            },
             E_BAD_ARG
         );
         // No UI thread in a unit test.
         assert_eq!(
-            swr_text_run_outline(
-                1,
-                c.as_mut_ptr(),
-                4,
-                std::ptr::null_mut(),
-                0,
-                &mut n,
-                &mut p
-            ),
+            unsafe {
+                swr_text_run_outline(
+                    1,
+                    c.as_mut_ptr(),
+                    4,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut n,
+                    &mut p,
+                )
+            },
             E_WRONG_THREAD
         );
     }
@@ -2474,9 +2650,7 @@ mod v08_tests {
 
     fn rec(primary: bool, notdef: u32, gid: u32) -> text::RunRec {
         text::RunRec {
-            font_id: if primary { 1 } else { 2 },
             primary,
-            req_family: primary.then(|| "Tinos".to_string()),
             utf8_start: 0,
             utf8_len: 3,
             glyphs: 3,
@@ -2573,7 +2747,7 @@ mod v08_tests {
         let tinos = ensure_tinos();
         let mut out: FaceMetrics = unsafe { std::mem::zeroed() };
         out.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
-        let rc = swr_font_face_metrics(b"tinos".as_ptr(), 5, 400, 0, 0, &mut out);
+        let rc = unsafe { swr_font_face_metrics(b"tinos".as_ptr(), 5, 400, 0, 0, &mut out) };
         assert_eq!(rc, SWR_OK);
         assert_eq!(out.flags, FACE_FOUND | FACE_BUNDLED);
         assert_eq!(out.source, FONT_SRC_BUNDLED);
@@ -2589,13 +2763,13 @@ mod v08_tests {
         assert_eq!(out.sha256, tinos.sha256);
         assert_eq!(out.simulations, 0);
         // A bold request on Regular-only Tinos reports the simulation DirectWrite would apply.
-        let rc = swr_font_face_metrics(b"Tinos".as_ptr(), 5, 700, 0, 0, &mut out);
+        let rc = unsafe { swr_font_face_metrics(b"Tinos".as_ptr(), 5, 700, 0, 0, &mut out) };
         assert_eq!((rc, out.simulations), (SWR_OK, SIMFLAG_BOLD));
         // Too small a struct is refused whole.
         let mut small: FaceMetrics = unsafe { std::mem::zeroed() };
         small.struct_size = 8;
         assert_eq!(
-            swr_font_face_metrics(b"Tinos".as_ptr(), 5, 400, 0, 0, &mut small),
+            unsafe { swr_font_face_metrics(b"Tinos".as_ptr(), 5, 400, 0, 0, &mut small) },
             E_ABI
         );
     }
@@ -2606,7 +2780,7 @@ mod v08_tests {
         out.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
         let name = b"No Such Family SRProbe";
         assert_eq!(
-            swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out),
+            unsafe { swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out) },
             SWR_OK
         );
         assert_eq!(out.flags, 0);
@@ -2619,7 +2793,7 @@ mod v08_tests {
         out.struct_size = std::mem::size_of::<FaceMetrics>() as u32;
         let name = b"Segoe UI";
         assert_eq!(
-            swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out),
+            unsafe { swr_font_face_metrics(name.as_ptr(), name.len() as u32, 400, 0, 0, &mut out) },
             SWR_OK
         );
         assert_eq!(out.flags & FACE_FOUND, FACE_FOUND);
@@ -2649,11 +2823,11 @@ mod v08_tests {
     fn discovery_exports_describe_the_08_view_and_leave_the_07_view_alone() {
         let mut b: BootstrapInfoV08 = unsafe { std::mem::zeroed() };
         assert_eq!(
-            swr_bootstrap_query_v08(&mut b, 119),
+            unsafe { swr_bootstrap_query_v08(&mut b, 119) },
             E_BAD_ARG,
             "a caller smaller than the view gets nothing"
         );
-        assert_eq!(swr_bootstrap_query_v08(&mut b, 120), SWR_OK);
+        assert_eq!(unsafe { swr_bootstrap_query_v08(&mut b, 120) }, SWR_OK);
         assert_eq!(b.v07.base.abi_minor, 8);
         assert_eq!(b.v07.base.api_table_size, 184);
         assert_eq!(b.v07.base.fn_count, 22);
@@ -2665,21 +2839,21 @@ mod v08_tests {
         );
         // The 0.7 and 0.6 views are exactly what they were.
         let mut v7: BootstrapInfoV07 = unsafe { std::mem::zeroed() };
-        assert_eq!(swr_bootstrap_query_v07(&mut v7, 96), SWR_OK);
+        assert_eq!(unsafe { swr_bootstrap_query_v07(&mut v7, 96) }, SWR_OK);
         assert_eq!(
             (v7.base.abi_minor, v7.base.api_table_size, v7.base.fn_count),
             (7, 152, 18)
         );
         let mut v6: BootstrapInfo = unsafe { std::mem::zeroed() };
-        assert_eq!(swr_bootstrap_query(&mut v6, 88), SWR_OK);
+        assert_eq!(unsafe { swr_bootstrap_query(&mut v6, 88) }, SWR_OK);
         assert_eq!((v6.abi_minor, v6.api_table_size, v6.fn_count), (6, 136, 16));
         // The 0.8 table is the 0.7 table's functions at the same offsets plus four more.
         let mut t8: std::mem::MaybeUninit<ApiV08> = std::mem::MaybeUninit::uninit();
-        assert_eq!(swr_get_api_v08(t8.as_mut_ptr(), 183), E_ABI);
-        assert_eq!(swr_get_api_v08(t8.as_mut_ptr(), 184), SWR_OK);
+        assert_eq!(unsafe { swr_get_api_v08(t8.as_mut_ptr(), 183) }, E_ABI);
+        assert_eq!(unsafe { swr_get_api_v08(t8.as_mut_ptr(), 184) }, SWR_OK);
         let t8 = unsafe { t8.assume_init() };
         let mut t7: std::mem::MaybeUninit<ApiV07> = std::mem::MaybeUninit::uninit();
-        assert_eq!(swr_get_api_v07(t7.as_mut_ptr(), 152), SWR_OK);
+        assert_eq!(unsafe { swr_get_api_v07(t7.as_mut_ptr(), 152) }, SWR_OK);
         let t7 = unsafe { t7.assume_init() };
         assert_eq!(t8.commit as usize, t7.commit as usize);
         assert_eq!(t8.font_register as usize, t7.font_register as usize);
@@ -2687,7 +2861,3 @@ mod v08_tests {
         assert_eq!(t8.struct_size, 184);
     }
 }
-
-// Keep the type referenced so a future unused-warning does not hide ABI drift.
-#[allow(dead_code)]
-fn _abi_anchor(_: *mut c_void) {}

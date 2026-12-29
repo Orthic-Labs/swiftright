@@ -536,7 +536,7 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].len(), 3);
         // A circle quadrant as a cubic stays within tolerance of the true radius.
-        let k = 0.5522847498_f32 * 10.0;
+        let k = 0.552_284_8_f32 * 10.0;
         let q = PathData {
             segs: vec![
                 Seg::Move([10.0, 0.0]),
@@ -623,7 +623,7 @@ mod tests {
     #[test]
     fn cover_of_a_circle_is_symmetric_and_close_to_the_area() {
         let r = 20.0f32;
-        let k = 0.5522847498_f32 * r;
+        let k = 0.552_284_8_f32 * r;
         let (cx, cy) = (r, r);
         let segs = vec![
             Seg::Move([cx + r, cy]),

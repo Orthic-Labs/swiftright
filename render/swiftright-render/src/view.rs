@@ -820,7 +820,7 @@ fn paint_tracked(
 ) {
     let layout = &wl.unwrapped_layout;
     let baseline_y = (line_height - layout.ascent - layout.descent) / 2. + layout.ascent;
-    let c: gpui::Hsla = gpui::Rgba::from(gpui::rgba(color)).into();
+    let c: gpui::Hsla = gpui::rgba(color).into();
     let lines = wl.wrap_boundaries.len() as f32 + 1.0;
     let bounds = Bounds::new(origin, size(layout.width, line_height * lines));
     window.paint_layer(bounds, |window| {
@@ -834,7 +834,7 @@ fn paint_tracked(
             for (glyph_ix, g) in run.glyphs.iter().enumerate() {
                 if wraps
                     .peek()
-                    .map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
+                    .is_some_and(|b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
                 {
                     wraps.next();
                     line_ix += 1;
@@ -887,7 +887,7 @@ fn masked(
     match (clip, cover) {
         (Some(b), Some(rects)) => {
             for r in rects {
-                if hint.as_ref().map_or(true, |h| h.intersects(r)) {
+                if hint.as_ref().is_none_or(|h| h.intersects(r)) {
                     window.with_content_mask(
                         Some(ContentMask {
                             bounds: b.intersect(r),
@@ -962,7 +962,7 @@ fn gpui_path(
 /// glyph lookup, a sprite and its GPU work for every frame.
 #[inline]
 fn visible(b: &Bounds<Pixels>, view: &Bounds<Pixels>, clip: Option<&Bounds<Pixels>>) -> bool {
-    b.intersects(view) && clip.map_or(true, |c| b.intersects(c))
+    b.intersects(view) && clip.is_none_or(|c| b.intersects(c))
 }
 
 fn paint_tree(
@@ -2181,7 +2181,7 @@ static SYS_CARET_HEIGHT: AtomicI32 = AtomicI32::new(0);
 
 fn sys_caret_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("SWIFTRIGHT_IME_SYSTEM_CARET").map_or(false, |v| v == "1"))
+    *ON.get_or_init(|| std::env::var("SWIFTRIGHT_IME_SYSTEM_CARET").is_ok_and(|v| v == "1"))
 }
 
 /// #45: the caret is moved from a posted message, outside paint (measured 22 Oct: SetCaretPos/NotifyWinEvent made inside the paint path reached no WinEvent
@@ -2398,7 +2398,7 @@ unsafe extern "system" fn ime_subclass_proc(
             }
             if msg == WM_IME_COMPOSITION
                 || msg == WM_IME_STARTCOMPOSITION
-                || (msg == WM_IME_NOTIFY && matches!(w, 3 | 4 | 5 | 6 | 7))
+                || (msg == WM_IME_NOTIFY && matches!(w, 3..=7))
             {
                 place_ime_windows(hwnd);
             }
@@ -2484,7 +2484,7 @@ fn present(cx: &mut AsyncApp, handle: WindowHandle<RootView>) {
                     let Some(next) = next else { break };
                     // Throttled again: the newest snapshot is still unpublished. Log the first 64, then every 64th.
                     let n = AX_RETHROTTLED.fetch_add(1, SeqCst) + 1;
-                    if n <= 64 || n % 64 == 0 {
+                    if n <= 64 || n.is_multiple_of(64) {
                         eprintln!(
                             "[swiftright-render] ax trailing re-throttled snapshot={} published={} retry_ns={} n={}",
                             SNAPSHOT.load(SeqCst),
@@ -3006,7 +3006,7 @@ mod wheel_tests {
     fn message_fields_are_signed_words() {
         // One notch away from the user (+120) at screen (100, 200), no keys.
         assert_eq!(
-            wheel_message_fields((120usize << 16) | 0, (200isize << 16) | 100),
+            wheel_message_fields(120usize << 16, (200isize << 16) | 100),
             (120, 0, 100, 200)
         );
         // One notch toward the user (-120 = 0xFF88) with Ctrl (MK_CONTROL 0x8), on a monitor left of and above the primary.

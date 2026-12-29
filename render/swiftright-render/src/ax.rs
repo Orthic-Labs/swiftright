@@ -167,10 +167,10 @@ fn cand_nodes(c: &AxCand, nodes: &mut Vec<(NodeId, Node)>) {
     list.set_label("Candidates".to_string());
     let mut children: Vec<NodeId> = Vec::with_capacity(rows + 1);
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    for i in 0..rows {
+    for (i, text) in st.strings.iter().enumerate().take(rows) {
         let id = NodeId(CAND_OPTION_BASE + i as u64);
         let mut o = Node::new(Role::ListBoxOption);
-        o.set_label(format!("{} {} of {}", st.strings[i], first + i + 1, total));
+        o.set_label(format!("{} {} of {}", text, first + i + 1, total));
         o.set_selected(sel == Some(i));
         if let Some(b) = c.rows.get(i) {
             let r = rect(b);
@@ -223,6 +223,7 @@ pub fn build_tree() -> TreeUpdate {
     build_tree_with(&s, cand.as_ref())
 }
 
+#[cfg(test)]
 pub fn build_tree_from(s: &AxShared) -> TreeUpdate {
     build_tree_with(s, None)
 }

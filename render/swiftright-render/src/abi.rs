@@ -111,7 +111,6 @@ pub const E_ABI: Status = -14;
 pub const E_UNSUPPORTED: Status = -15;
 
 pub const NODE_HIT_TARGET: u32 = 0x1;
-pub const NODE_FOCUSABLE: u32 = 0x2;
 pub const NODE_EDITABLE: u32 = 0x4;
 
 pub const PRIM_RECT: u32 = 1;
@@ -124,8 +123,6 @@ pub const PRIM_TRANSFORM_PUSH: u32 = 7;
 pub const PRIM_TRANSFORM_POP: u32 = 8;
 pub const PRIM_UNDERLINE: u32 = 9;
 
-pub const ROLE_NONE: u32 = 0;
-pub const ROLE_WINDOW: u32 = 1;
 pub const ROLE_BUTTON: u32 = 2;
 pub const ROLE_STATIC_TEXT: u32 = 3;
 pub const ROLE_TEXT_FIELD: u32 = 4;
@@ -153,7 +150,6 @@ pub const SEM_DISABLED: u32 = 0x4;
 pub const SEM_SELECTABLE: u32 = 0x8;
 pub const SEM_SELECTED: u32 = 0x10;
 
-pub const TOGGLED_NONE: u32 = 0;
 pub const TOGGLED_OFF: u32 = 1;
 pub const TOGGLED_ON: u32 = 2;
 pub const TOGGLED_MIXED: u32 = 3;
@@ -164,14 +160,12 @@ pub const IMAGE_MAX_LIVE: usize = 4096;
 
 pub const EV_KEY: u32 = 1;
 pub const EV_POINTER: u32 = 2;
-pub const EV_FOCUS: u32 = 3;
 pub const EV_IME: u32 = 4;
 pub const EV_AX_ACTION: u32 = 5;
 pub const EV_MODAL_RESULT: u32 = 6;
 pub const EV_WINDOW_METRICS: u32 = 7;
 
 pub const KEY_DOWN: u32 = 1;
-pub const KEY_UP: u32 = 2;
 pub const PTR_DOWN: u32 = 1;
 pub const PTR_UP: u32 = 2;
 pub const PTR_MOVE: u32 = 3;
@@ -612,22 +606,22 @@ pub struct Stats {
 pub struct Api {
     pub struct_size: u32,
     pub reserved: u32,
-    pub run: extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
+    pub run: unsafe extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
     pub request_quit: extern "C" fn() -> Status,
     pub window_request_close: extern "C" fn(u64) -> Status,
-    pub window_get_metrics: extern "C" fn(u64, *mut WindowMetrics) -> Status,
-    pub commit: extern "C" fn(*const Transaction) -> Status,
-    pub measure_text: extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
-    pub text_run_cells: extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
+    pub window_get_metrics: unsafe extern "C" fn(u64, *mut WindowMetrics) -> Status,
+    pub commit: unsafe extern "C" fn(*const Transaction) -> Status,
+    pub measure_text: unsafe extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
+    pub text_run_cells: unsafe extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
     pub text_run_release: extern "C" fn(u64) -> Status,
-    pub event_pop: extern "C" fn(*mut Event) -> Status,
+    pub event_pop: unsafe extern "C" fn(*mut Event) -> Status,
     pub request_ticks: extern "C" fn(u64, i32) -> Status,
-    pub request_modal: extern "C" fn(u64, *const ModalRequest) -> Status,
+    pub request_modal: unsafe extern "C" fn(u64, *const ModalRequest) -> Status,
     pub selftest_reentry: extern "C" fn() -> Status,
-    pub get_stats: extern "C" fn(*mut Stats) -> Status,
+    pub get_stats: unsafe extern "C" fn(*mut Stats) -> Status,
     pub shutdown_complete: extern "C" fn() -> Status,
     // Rev 0.6, appended.
-    pub image_register: extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
+    pub image_register: unsafe extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
     pub image_release: extern "C" fn(u64) -> Status,
 }
 
@@ -671,25 +665,25 @@ pub struct BootstrapInfoV07 {
 pub struct ApiV07 {
     pub struct_size: u32,
     pub reserved: u32,
-    pub run: extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
+    pub run: unsafe extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
     pub request_quit: extern "C" fn() -> Status,
     pub window_request_close: extern "C" fn(u64) -> Status,
-    pub window_get_metrics: extern "C" fn(u64, *mut WindowMetrics) -> Status,
-    pub commit: extern "C" fn(*const Transaction) -> Status,
-    pub measure_text: extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
-    pub text_run_cells: extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
+    pub window_get_metrics: unsafe extern "C" fn(u64, *mut WindowMetrics) -> Status,
+    pub commit: unsafe extern "C" fn(*const Transaction) -> Status,
+    pub measure_text: unsafe extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
+    pub text_run_cells: unsafe extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
     pub text_run_release: extern "C" fn(u64) -> Status,
-    pub event_pop: extern "C" fn(*mut Event) -> Status,
+    pub event_pop: unsafe extern "C" fn(*mut Event) -> Status,
     pub request_ticks: extern "C" fn(u64, i32) -> Status,
-    pub request_modal: extern "C" fn(u64, *const ModalRequest) -> Status,
+    pub request_modal: unsafe extern "C" fn(u64, *const ModalRequest) -> Status,
     pub selftest_reentry: extern "C" fn() -> Status,
-    pub get_stats: extern "C" fn(*mut Stats) -> Status,
+    pub get_stats: unsafe extern "C" fn(*mut Stats) -> Status,
     pub shutdown_complete: extern "C" fn() -> Status,
-    pub image_register: extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
+    pub image_register: unsafe extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
     pub image_release: extern "C" fn(u64) -> Status,
     // Rev 0.7, appended.
-    pub font_register: extern "C" fn(*const u8, u64, *mut FontInfo) -> Status,
-    pub font_resolve: extern "C" fn(*const u8, u32, *mut FontResolution) -> Status,
+    pub font_register: unsafe extern "C" fn(*const u8, u64, *mut FontInfo) -> Status,
+    pub font_resolve: unsafe extern "C" fn(*const u8, u32, *mut FontResolution) -> Status,
 }
 
 /// Rev 0.8 `swr_feature` (8 bytes).
@@ -952,7 +946,7 @@ pub const CAP_TEXT_OUTLINE: u32 = 0x1;
 pub struct ApiV14 {
     pub v08: ApiV08,
     pub text_run_outline:
-        extern "C" fn(u64, *mut u8, u32, *mut f32, u32, *mut u32, *mut u32) -> Status,
+        unsafe extern "C" fn(u64, *mut u8, u32, *mut f32, u32, *mut u32, *mut u32) -> Status,
 }
 
 /// Rev 0.13 limits of the accessibility extras table (per transaction / per string, in bytes). Larger -> E_TOO_LARGE.
@@ -1022,32 +1016,35 @@ pub struct TransactionV12 {
 pub struct ApiV08 {
     pub struct_size: u32,
     pub reserved: u32,
-    pub run: extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
+    pub run: unsafe extern "C" fn(*const RunOptions, *const HostCallbacks) -> Status,
     pub request_quit: extern "C" fn() -> Status,
     pub window_request_close: extern "C" fn(u64) -> Status,
-    pub window_get_metrics: extern "C" fn(u64, *mut WindowMetrics) -> Status,
-    pub commit: extern "C" fn(*const Transaction) -> Status,
-    pub measure_text: extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
-    pub text_run_cells: extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
+    pub window_get_metrics: unsafe extern "C" fn(u64, *mut WindowMetrics) -> Status,
+    pub commit: unsafe extern "C" fn(*const Transaction) -> Status,
+    pub measure_text: unsafe extern "C" fn(*const MeasureRequest, *mut MeasureResult) -> Status,
+    pub text_run_cells: unsafe extern "C" fn(u64, *mut CharCell, u32, *mut u32) -> Status,
     pub text_run_release: extern "C" fn(u64) -> Status,
-    pub event_pop: extern "C" fn(*mut Event) -> Status,
+    pub event_pop: unsafe extern "C" fn(*mut Event) -> Status,
     pub request_ticks: extern "C" fn(u64, i32) -> Status,
-    pub request_modal: extern "C" fn(u64, *const ModalRequest) -> Status,
+    pub request_modal: unsafe extern "C" fn(u64, *const ModalRequest) -> Status,
     pub selftest_reentry: extern "C" fn() -> Status,
-    pub get_stats: extern "C" fn(*mut Stats) -> Status,
+    pub get_stats: unsafe extern "C" fn(*mut Stats) -> Status,
     pub shutdown_complete: extern "C" fn() -> Status,
-    pub image_register: extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
+    pub image_register: unsafe extern "C" fn(*const u8, u32, u32, u32, *mut u64) -> Status,
     pub image_release: extern "C" fn(u64) -> Status,
-    pub font_register: extern "C" fn(*const u8, u64, *mut FontInfo) -> Status,
-    pub font_resolve: extern "C" fn(*const u8, u32, *mut FontResolution) -> Status,
+    pub font_register: unsafe extern "C" fn(*const u8, u64, *mut FontInfo) -> Status,
+    pub font_resolve: unsafe extern "C" fn(*const u8, u32, *mut FontResolution) -> Status,
     // Rev 0.8, appended.
-    pub measure_text_v08: extern "C" fn(*const MeasureRequestV08, *mut MeasureResultV08) -> Status,
-    pub text_run_faces: extern "C" fn(u64, *mut RunFace, u32, *mut u32) -> Status,
-    pub font_face_metrics: extern "C" fn(*const u8, u32, u32, u32, u32, *mut FaceMetrics) -> Status,
-    pub system_font_info: extern "C" fn(*mut SystemFonts) -> Status,
+    pub measure_text_v08:
+        unsafe extern "C" fn(*const MeasureRequestV08, *mut MeasureResultV08) -> Status,
+    pub text_run_faces: unsafe extern "C" fn(u64, *mut RunFace, u32, *mut u32) -> Status,
+    pub font_face_metrics:
+        unsafe extern "C" fn(*const u8, u32, u32, u32, u32, *mut FaceMetrics) -> Status,
+    pub system_font_info: unsafe extern "C" fn(*mut SystemFonts) -> Status,
 }
 
 /// The tag packing used by `swr_feature.tag`, for tests.
+#[cfg(test)]
 pub const fn tag(a: u8, b: u8, c: u8, d: u8) -> u32 {
     ((a as u32) << 24) | ((b as u32) << 16) | ((c as u32) << 8) | d as u32
 }

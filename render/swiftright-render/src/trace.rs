@@ -163,7 +163,9 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static PATH: Mutex<Option<String>> = Mutex::new(None);
 static SPANS: Mutex<Vec<(u8, i64, i64)>> = Mutex::new(Vec::new());
 static EDGES: Mutex<Vec<(i64, i64)>> = Mutex::new(Vec::new());
-static MEM: Mutex<Vec<(i64, i64, u64, u64, u64)>> = Mutex::new(Vec::new());
+/// One memory sample line.
+type MemSample = (i64, i64, u64, u64, u64);
+static MEM: Mutex<Vec<MemSample>> = Mutex::new(Vec::new());
 /// Deep memory lines (SWR_MEM_DEEP=1): `H,qpc,heap_index,committed,allocated` per process heap and `V,qpc,private,image,mapped,regions` per sample,
 /// and the private regions of the first and the last deep sample (`R,tag,base,size,protect`).
 static DEEP: AtomicBool = AtomicBool::new(false);
