@@ -1,5 +1,5 @@
 # Hand-maintained, derived from right-git profiles/rust-hybrid/ci.yml 1.8.0. Not managed: do not re-render with `right-git sync`,
-# it would drop the render gate steps below. The ci job runs the render workspace from the commit's own gate.json.
+# it would drop the render gate step below. The ci job builds and tests the render workspace with the Go gate.
 name: swiftright-ci
 # GC-T25: no push, pull request or schedule starts this workflow; the gate dispatches it (`gh workflow run ... -f request_id=...
 # -f expected_sha=... -f expected_tree=...`) and every job builds inputs.expected_sha.
@@ -109,40 +109,29 @@ jobs:
       - uses: dtolnay/rust-toolchain@f8be11a05b1d4f3fcebe6410cc16743212b999b0
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: |
-            render/swiftright-render -> target
-          shared-key: swiftright-rust
-          add-job-id-key: false
-          cache-workspace-crates: false
-          cache-on-failure: true
-          save-if: ${{ github.ref_name == github.event.repository.default_branch && inputs.expected_sha == github.sha }}
       - name: Sparse checkout carries every packaging input
         shell: bash
         run: bash ./scripts/gate.sh
-      - name: Render workspace gate (b, build, tests from this commit's gate.json)
+      # The gate is built from RustRight's public source at the commit RightKit's ci.yml pins.
+      - name: Check out the RustRight gate at its pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bogusyogi/rustright
+          ref: b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a
+          persist-credentials: false
+          path: .rustright-gate
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Render workspace gate (preflight, build and tests)
         shell: bash
         env:
-          CARGO_INCREMENTAL: "0"
-          CARGO_PROFILE_DEV_DEBUG: "0"
-          CARGO_PROFILE_TEST_DEBUG: "0"
-          RIGHT_GIT_GATE_WORKSPACE: render-swiftright-render
+          GATE_HOME: ${{ runner.temp }}/gate-home
+          GATE_CACHE_DIR: ${{ runner.temp }}/gate-cache
         run: |
           set -euo pipefail
-          node --input-type=module - <<'RENDER_GATE_EOF'
-          import { readFileSync } from "node:fs";
-          import { spawnSync } from "node:child_process";
-          const id = process.env.RIGHT_GIT_GATE_WORKSPACE;
-          const gate = JSON.parse(readFileSync("gate.json", "utf8"));
-          const ws = (gate.workspaces ?? []).find((w) => w.id === id);
-          if (!ws) { console.error(`::error::gate.json has no workspace ${id}`); process.exit(1); }
-          const steps = ["b", "build", "tests"].flatMap((phase) => (ws[phase] ?? []).map((cmd) => ({ phase, cmd })));
-          if (!ws.b?.length || !ws.build?.length || !ws.tests?.length) { console.error(`::error::workspace ${id} lacks b, build or tests steps`); process.exit(1); }
-          for (const { phase, cmd } of steps) {
-            console.log(`::group::${phase}: ${cmd} (in ${ws.dir})`);
-            const r = spawnSync(cmd, { cwd: ws.dir, shell: true, stdio: "inherit" });
-            console.log("::endgroup::");
-            if (r.status !== 0) { console.error(`::error::${phase} step failed (${r.status ?? r.signal}): ${cmd}`); process.exit(1); }
-          }
-          RENDER_GATE_EOF
+          (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a" -o "$RUNNER_TEMP/gate-bin/gate.exe" .)
+          rm -rf .rustright-gate
+          "$RUNNER_TEMP/gate-bin/gate.exe" fetch . --workspace render-swiftright-render
+          "$RUNNER_TEMP/gate-bin/gate.exe" build . --workspace render-swiftright-render
