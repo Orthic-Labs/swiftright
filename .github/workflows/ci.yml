@@ -60,14 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.expected_sha }}
-          sparse-checkout: |
-            examples/SliceApp
-            packages
-            render
-            scripts
-            probes/sr0-s/fresh-runtime
-            probes/sr0-s/fresh-on-bridge/out/tuple12-renderer-recovery-v1/recovered-artifacts-r3
-          sparse-checkout-cone-mode: true
+          # Whole, not sparse: gate reads a tracked file that is not checked out as a changed folder.
           fetch-depth: 0
       - name: Verify the checked-out tree is the one the gate passed
         shell: bash
