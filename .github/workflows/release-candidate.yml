@@ -42,8 +42,9 @@ jobs:
         run: exit 1
   admission:
     needs: [private-repo-guard]
-    # Ownership approval supports only macOS and Windows; Linux fails "unsupported platform: linux".
-    runs-on: macos-15
+    # Ownership approval supports only macOS and Windows; Linux fails "unsupported platform: linux". Windows, because this job
+    # builds nothing and macOS runners are the scarce ones.
+    runs-on: windows-2025
     permissions:
       contents: read
     outputs:
