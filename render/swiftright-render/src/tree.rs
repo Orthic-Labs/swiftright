@@ -207,6 +207,7 @@ fn rect4(r: &Rect) -> Result<[f32; 4], Status> {
     Ok([r.x, r.y, r.w, r.h])
 }
 
+#[cfg(test)]
 unsafe fn convert_prims(
     prims: &[Primitive],
     runs: &RunSlab,
@@ -471,6 +472,7 @@ fn run_ids(n: &PNode) -> impl Iterator<Item = u64> + '_ {
 /// Validates and applies `t` to `tree` in place. All-or-nothing: every upsert is converted first
 /// (nothing touched on error), and a refusal after that point is undone from a journal, so the cost
 /// of a commit follows what it changes, not the size of the tree. Returns the AX snapshot to publish.
+#[cfg(test)]
 pub unsafe fn commit(
     tree: &mut Tree,
     runs: &RunSlab,
@@ -480,6 +482,7 @@ pub unsafe fn commit(
     commit_ranges(tree, runs, images, t, &[])
 }
 
+#[cfg(test)]
 pub unsafe fn commit_ranges(
     tree: &mut Tree,
     runs: &RunSlab,
@@ -522,6 +525,7 @@ fn check_ranges(ranges: &[RangeEntry], ups: &[Node]) -> Result<HashMap<u64, [f64
 }
 
 /// `paths` is the decoded rev 0.12 path table (empty when the transaction carries none).
+#[cfg(test)]
 pub unsafe fn commit_tables(
     tree: &mut Tree,
     runs: &RunSlab,
@@ -956,6 +960,8 @@ mod tests {
         prims: Vec<Primitive>,
         removes: Vec<u64>,
         _strings: Vec<Box<[u8]>>,
+        // Boxed: nodes hold raw pointers to each run, which a growing Vec<AxTextRun> would move.
+        #[allow(clippy::vec_box)]
         _runs: Vec<Box<AxTextRun>>,
         _floats: Vec<Box<[f32]>>,
         _bytes: Vec<Box<[u8]>>,
@@ -1011,8 +1017,7 @@ mod tests {
             order: u32,
             x: f32,
             label: Option<&str>,
-            run_id: u64,
-            text_run: u64,
+            (run_id, text_run): (u64, u64),
         ) {
             let prim_offset = self.prims.len() as u32;
             let mut prim_count = 1;
@@ -1258,10 +1263,10 @@ mod tests {
         })
     }
 
+    type Digest = (u64, u64, u32, u32, [i64; 4], usize, Option<(String, usize)>);
+
     /// The comparable content of a table.
-    fn digest(
-        nodes: &HashMap<u64, PNode>,
-    ) -> Vec<(u64, u64, u32, u32, [i64; 4], usize, Option<(String, usize)>)> {
+    fn digest(nodes: &HashMap<u64, PNode>) -> Vec<Digest> {
         let mut v: Vec<_> = nodes
             .values()
             .map(|n| {
@@ -1306,7 +1311,7 @@ mod tests {
         let (runs, images) = slabs();
         let mut tree = Tree::default();
         let mut tx = Tx::new(1);
-        tx.node(1, 0, 0, 0.0, Some("Watch limit"), 0, 0);
+        tx.node(1, 0, 0, 0.0, Some("Watch limit"), (0, 0));
         tx.nodes[0].semantic.role = ROLE_SLIDER;
         let good = [RangeEntry {
             id: 1,
@@ -1325,7 +1330,7 @@ mod tests {
 
         // A next commit without a table: the node's range is gone (an upsert replaces semantics).
         let mut tx2 = Tx::new(2);
-        tx2.node(1, 0, 0, 0.0, Some("Watch limit"), 0, 0);
+        tx2.node(1, 0, 0, 0.0, Some("Watch limit"), (0, 0));
         tx2.nodes[0].semantic.role = ROLE_SLIDER;
         let ax = unsafe { commit_ranges(&mut tree, &runs, &images, &tx2.raw(), &[]) }.unwrap();
         assert_eq!(ax.nodes.iter().find(|n| n.id == 1).unwrap().range, None);
@@ -1412,7 +1417,7 @@ mod tests {
         ];
         for (i, (what, e)) in cases.iter().enumerate() {
             let mut t = Tx::new(10 + i as u64);
-            t.node(1, 0, 0, 0.0, Some("Watch limit"), 0, 0);
+            t.node(1, 0, 0, 0.0, Some("Watch limit"), (0, 0));
             t.nodes[0].semantic.role = ROLE_SLIDER;
             let r = unsafe {
                 commit_ranges(&mut tree, &runs, &images, &t.raw(), std::slice::from_ref(e))
@@ -1421,7 +1426,7 @@ mod tests {
         }
         // A range for a node that is not a slider.
         let mut t = Tx::new(30);
-        t.node(1, 0, 0, 0.0, Some("Text"), 0, 0);
+        t.node(1, 0, 0, 0.0, Some("Text"), (0, 0));
         let r = unsafe { commit_ranges(&mut tree, &runs, &images, &t.raw(), &good) };
         assert_eq!(r.err(), Some(E_BAD_ARG));
         assert_eq!(tree.version, 2, "refused commits leave the version");
@@ -1461,8 +1466,8 @@ mod tests {
         let (runs, images) = slabs();
         let mut tree = Tree::default();
         let mut tx = Tx::new(1);
-        tx.node(1, 0, 0, 0.0, Some("Title"), 0, 0);
-        tx.node(2, 0, 0, 0.0, Some("Scan"), 0, 0);
+        tx.node(1, 0, 0, 0.0, Some("Title"), (0, 0));
+        tx.node(2, 0, 0, 0.0, Some("Scan"), (0, 0));
         let entries = [
             extra(&mut tx, 1, "", "", "", AXE_HEADER, 3),
             extra(&mut tx, 2, "Starts the scan", "ready", "", AXE_LINK, 0),
@@ -1494,8 +1499,8 @@ mod tests {
 
         // A later upsert without an entry clears them; an entry with no content stores nothing.
         let mut tx2 = Tx::new(2);
-        tx2.node(1, 0, 0, 0.0, Some("Title"), 0, 0);
-        tx2.node(2, 0, 0, 0.0, Some("Scan"), 0, 0);
+        tx2.node(1, 0, 0, 0.0, Some("Title"), (0, 0));
+        tx2.node(2, 0, 0, 0.0, Some("Scan"), (0, 0));
         let empty = [extra(&mut tx2, 2, "", "", "", 0, 0)];
         let ax = unsafe { commit_full(&mut tree, &runs, &images, &tx2.raw(), &[], &[], &empty) }
             .unwrap();
@@ -1514,8 +1519,8 @@ mod tests {
         ];
         for (i, (what, kind, want)) in cases.iter().enumerate() {
             let mut t = Tx::new(10 + i as u64);
-            t.node(1, 0, 0, 0.0, Some("Title"), 0, 0);
-            t.node(2, 0, 0, 0.0, None, 0, 0);
+            t.node(1, 0, 0, 0.0, Some("Title"), (0, 0));
+            t.node(2, 0, 0, 0.0, None, (0, 0));
             let es: Vec<AxExtraEntry> = match kind {
                 0 => vec![extra(&mut t, 1, "", "", "", 0x8, 0)],
                 1 => vec![extra(&mut t, 1, "", "", "", AXE_LINK, 2)],
@@ -1551,7 +1556,7 @@ mod tests {
         let (runs, images) = slabs();
         let mut tree = Tree::default();
         let mut tx = Tx::new(1);
-        tx.node(1, 0, 0, 0.0, Some("Scroll bar"), 0, 0);
+        tx.node(1, 0, 0, 0.0, Some("Scroll bar"), (0, 0));
         tx.nodes[0].semantic.role = ROLE_SCROLL_BAR;
         let entry = [RangeEntry {
             id: 1,
@@ -1569,7 +1574,7 @@ mod tests {
         assert_eq!(n.range, Some([0.25, 0.0, 1.0, 0.0, 0.0]));
         // A value outside [min, max] refuses the commit, as for a slider.
         let mut tx2 = Tx::new(2);
-        tx2.node(1, 0, 0, 0.0, Some("Scroll bar"), 0, 0);
+        tx2.node(1, 0, 0, 0.0, Some("Scroll bar"), (0, 0));
         tx2.nodes[0].semantic.role = ROLE_SCROLL_BAR;
         let bad = [RangeEntry {
             id: 1,
@@ -1635,8 +1640,7 @@ mod tests {
                     rng.below(5) as u32,
                     rng.below(100) as f32,
                     label.as_deref(),
-                    run_id,
-                    text_run,
+                    (run_id, text_run),
                 );
             }
             for _ in 0..rng.below(4) {
@@ -1693,8 +1697,10 @@ mod tests {
                 ),
             }
             // The indexes stay what a rebuild would give.
-            let mut check = Tree::default();
-            check.nodes = tree.nodes.clone();
+            let mut check = Tree {
+                nodes: tree.nodes.clone(),
+                ..Default::default()
+            };
             check.rebuild_indexes();
             assert_eq!(tree.ids, check.ids, "id set after step {step}");
             let norm = |k: &HashMap<u64, Vec<u64>>| {
@@ -1739,8 +1745,7 @@ mod tests {
                     i as u32,
                     shift + i as f32,
                     Some(&format!("row {i} detail text of some length")),
-                    (1 << 40) + i,
-                    handle,
+                    ((1 << 40) + i, handle),
                 );
             }
             tx

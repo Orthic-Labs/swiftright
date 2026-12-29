@@ -8,6 +8,7 @@
 //!  * a bundled family reads the registered bytes (`font::REGISTRY`), picking the face as `build_run_faces` does;
 //!  * an installed family asks DirectWrite for the face's file, collection index and variation axis values (`dwr::source_of`);
 //!  * a fallback sub-run is named by glyph id against the system candidates (`dwr::identify_source`, as `swr_text_run_faces`).
+//!
 //! The file is parsed with ttf-parser and the face's axis values are applied, so a variable face (Segoe UI Variable: wght, opsz)
 //! gives the outline of the instance DirectWrite selected.
 //!
@@ -44,6 +45,7 @@ impl Outline {
 }
 
 /// Points a command consumes.
+#[cfg(test)]
 pub fn points_of(cmd: u8) -> usize {
     match cmd {
         PATH_CMD_MOVE | PATH_CMD_LINE => 1,
@@ -243,7 +245,7 @@ pub fn place(m: &Measured) -> Vec<Placed> {
             for (glyph_ix, gl) in run.glyphs.iter().enumerate() {
                 if wraps
                     .peek()
-                    .map_or(false, |b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
+                    .is_some_and(|b| b.run_ix == run_ix && b.glyph_ix == glyph_ix)
                 {
                     wraps.next();
                     line_ix += 1;
@@ -279,8 +281,11 @@ pub fn place(m: &Measured) -> Vec<Placed> {
 
 // ---------------------------------------------------------------- face resolution and file cache
 
+/// Font files by path (None = unreadable), and the bytes they hold.
+type FileCache = (HashMap<String, Option<Arc<Vec<u8>>>>, usize);
+
 thread_local! {
-    static FILES: RefCell<(HashMap<String, Option<Arc<Vec<u8>>>>, usize)> = RefCell::new((HashMap::new(), 0));
+    static FILES: RefCell<FileCache> = RefCell::new((HashMap::new(), 0));
     /// The last outline built, keyed by its run: the two-call convention (counts, then data) does the work once.
     static LAST: RefCell<Option<(Arc<Measured>, Arc<Outline>)>> = const { RefCell::new(None) };
 }

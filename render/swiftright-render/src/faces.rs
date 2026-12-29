@@ -91,16 +91,15 @@ pub fn pick_face(
     }
     let resolved = best.unwrap_or(faces[0].weight);
     let wants_sim_bold = want >= BOLD_SIM_THRESHOLD && resolved < BOLD_SIM_THRESHOLD;
-    let weight_for_gpui;
-    if wants_sim_bold && !forbid_bold {
+    let weight_for_gpui = if wants_sim_bold && !forbid_bold {
         sim |= SIMFLAG_BOLD;
-        weight_for_gpui = want as f32; // let DirectWrite simulate, as before
+        want as f32 // let DirectWrite simulate, as before
     } else {
         if wants_sim_bold {
             ignored |= M08_IGN_SIM_BOLD_DROPPED;
         }
-        weight_for_gpui = resolved as f32;
-    }
+        resolved as f32
+    };
     if resolved != want && !(sim & SIMFLAG_BOLD != 0) {
         ignored |= M08_IGN_WEIGHT_SNAPPED;
     }
@@ -124,6 +123,7 @@ pub fn tag_string(tag: u32) -> Option<String> {
         .then(|| String::from_utf8_lossy(&b).to_string())
 }
 
+#[cfg(test)]
 pub fn tag_from(s: &str) -> Option<u32> {
     let b = s.as_bytes();
     (b.len() == 4 && b.iter().all(|c| (0x20..0x7F).contains(c)))

@@ -249,6 +249,7 @@ unsafe fn axes_of(face: &IDWriteFontFace3) -> (bool, Vec<AxisRange>) {
 pub struct FaceDesc {
     pub family: String,
     pub weight: u32,
+    #[cfg(test)]
     pub italic: bool,
     pub style: u32,
     pub ps_name: String,
@@ -278,6 +279,7 @@ unsafe fn describe_face(family: &str, f: &SysFace) -> FaceDesc {
     FaceDesc {
         family: family.to_string(),
         weight: f.entry.weight,
+        #[cfg(test)]
         italic: f.entry.italic,
         style: match style {
             1 => STYLE_OBLIQUE,
@@ -304,7 +306,7 @@ pub fn system_faces(family: &str) -> Option<Vec<FaceEntry>> {
 }
 
 pub fn family_present(family: &str) -> bool {
-    system_faces(family).map_or(false, |v| !v.is_empty())
+    system_faces(family).is_some_and(|v| !v.is_empty())
 }
 
 /// Identity of the real face `(weight, italic)` of an installed family. An italic request with no real italic face

@@ -85,16 +85,14 @@ extern "system" {
 /// installs the window subclass, i.e. at window creation); unset, every entry point below returns at once and the IMM32 path is untouched.
 pub fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("SWIFTRIGHT_IME_TSF").map_or(false, |v| v == "1"))
+    *ON.get_or_init(|| std::env::var("SWIFTRIGHT_IME_TSF").is_ok_and(|v| v == "1"))
 }
 
 /// Second opt-in gate (issue #45 UI-less spike): SWIFTRIGHT_IME_UILESS=1, effective only together with SWIFTRIGHT_IME_TSF=1. When on,
 /// the UI element sink hides the system candidate list (pbShow=FALSE) and records its contents for `uiless_candidates`.
 pub fn uiless() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        enabled() && std::env::var("SWIFTRIGHT_IME_UILESS").map_or(false, |v| v == "1")
-    })
+    *ON.get_or_init(|| enabled() && std::env::var("SWIFTRIGHT_IME_UILESS").is_ok_and(|v| v == "1"))
 }
 
 static LOG_BUDGET: AtomicU32 = AtomicU32::new(600);
@@ -108,7 +106,7 @@ macro_rules! tsf_log {
 /// High-frequency lines (locks, extents) stop after a budget so a long session does not flood stderr.
 macro_rules! tsf_log_capped {
     ($($arg:tt)*) => {{
-        if LOG_BUDGET.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).is_ok() {
+        if LOG_BUDGET.try_update(SeqCst, SeqCst, |n| n.checked_sub(1)).is_ok() {
             tsf_log!($($arg)*);
         }
     }};
@@ -254,7 +252,7 @@ impl State {
                 return;
             };
             self.pending.set(0);
-            self.grant(&sink, p);
+            let _ = self.grant(&sink, p);
         }
     }
 
@@ -1223,7 +1221,7 @@ fn uiless_read(cand: &ITfCandidateListUIElement, id: u32, what: &str) {
         .cast::<ITfIntegratableCandidateListUIElement>()
         .ok()
         .and_then(|i| unsafe { i.ShowCandidateNumbers().ok() })
-        .map_or(true, |b| b.0 != 0);
+        .is_none_or(|b| b.0 != 0);
     UILESS_STATE.with(|s| {
         *s.borrow_mut() = Some(CandState {
             strings: out,
@@ -1573,23 +1571,21 @@ pub fn sync(hwnd: *mut c_void, node: u64) {
             return;
         }
         let snap = SNAPSHOT.load(SeqCst);
-        if snap != st.last_snap.get() {
-            if !host_active() {
-                st.last_snap.set(snap);
-                st.notify_host_changes();
-            }
+        if snap != st.last_snap.get() && !host_active() {
+            st.last_snap.set(snap);
+            st.notify_host_changes();
         }
     });
 }
 
 /// True while a text field has IME focus and the window input runs over the TSF store.
 pub fn associated() -> bool {
-    enabled() && state().map_or(false, |s| s.associated.get())
+    enabled() && state().is_some_and(|s| s.associated.get())
 }
 
 /// True between ITfContextOwnerCompositionSink::OnStartComposition and OnEndComposition.
 pub fn composing() -> bool {
-    enabled() && state().map_or(false, |s| s.composing.get())
+    enabled() && state().is_some_and(|s| s.composing.get())
 }
 
 /// The composing field moved (ime_replace_on_layout): the IME re-calls GetTextExt and moves its candidate list.
@@ -1616,7 +1612,7 @@ pub fn layout_changed() {
     // #33 experiment (SWIFTRIGHT_IME_FOLLOW_MODE=recreate): the Microsoft IME re-reads GetTextExt after TS_LC_CHANGE but keeps an
     // open candidate list in place (its UI element ends at once, so this keys on the composition); report the view destroyed and recreated so it rebuilds its UI at the new position.
     if st.composing.get()
-        && std::env::var("SWIFTRIGHT_IME_FOLLOW_MODE").map_or(false, |m| m == "recreate")
+        && std::env::var("SWIFTRIGHT_IME_FOLLOW_MODE").is_ok_and(|m| m == "recreate")
     {
         let d = unsafe { sink.OnLayoutChange(TS_LC_DESTROY, VIEW_COOKIE) };
         let c = unsafe { sink.OnLayoutChange(TS_LC_CREATE, VIEW_COOKIE) };

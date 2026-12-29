@@ -17,16 +17,14 @@ use std::sync::Once;
 use windows::core::{w, Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_SUCCESS, E_FAIL, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_ALPHA_MODE_UNKNOWN, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
-    D2D_RECT_F, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_UNKNOWN, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1CreateFactory, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1RenderTarget, ID2D1StrokeStyle,
     D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
     D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
     D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES,
-    D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-    D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+    D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
@@ -37,16 +35,9 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
-use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_UNKNOWN};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_UNKNOWN;
 use windows::Win32::Graphics::Gdi::{
     GetSysColor, ValidateRect, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
-};
-use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory,
-    WICBitmapCacheOnLoad, WICBitmapLockRead, WICRect,
-};
-use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
@@ -58,6 +49,24 @@ use windows::Win32::UI::WindowsAndMessaging::{
     NONCLIENTMETRICSW, SPI_GETHIGHCONTRAST, SPI_GETNONCLIENTMETRICS, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SW_HIDE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WM_ERASEBKGND, WM_MOUSEACTIVATE,
     WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+};
+
+#[cfg(test)]
+use windows::Win32::Graphics::Direct2D::Common::D2D1_ALPHA_MODE_PREMULTIPLIED;
+#[cfg(test)]
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+};
+#[cfg(test)]
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+#[cfg(test)]
+use windows::Win32::Graphics::Imaging::{
+    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory,
+    WICBitmapCacheOnLoad, WICBitmapLockRead, WICRect,
+};
+#[cfg(test)]
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -505,6 +514,7 @@ fn paint(
 
 /// Renders the popup offscreen (no window) and returns (width, height, straight RGBA bytes, row-major, tightly packed).
 /// Used by the tests; needs COM initialised on the calling thread for WIC (done here, result ignored).
+#[cfg(test)]
 pub fn render_to_rgba(
     model: &PopupModel,
     scale: f32,
@@ -697,7 +707,9 @@ pub struct CandPopup {
     hwnd: HWND,
     hwnd_rt: Option<ID2D1HwndRenderTarget>,
     /// Screen rect and shape of what is currently shown (valid while `visible`).
+    #[cfg(test)]
     left: i32,
+    #[cfg(test)]
     top: i32,
     width: i32,
     height: i32,
@@ -712,7 +724,9 @@ impl CandPopup {
             owner,
             hwnd: HWND::default(),
             hwnd_rt: None,
+            #[cfg(test)]
             left: 0,
+            #[cfg(test)]
             top: 0,
             width: 0,
             height: 0,
@@ -797,8 +811,11 @@ impl CandPopup {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
-        self.left = left;
-        self.top = top;
+        #[cfg(test)]
+        {
+            self.left = left;
+            self.top = top;
+        }
         self.width = w;
         self.height = h;
         self.rows = model.rows.len();
@@ -879,6 +896,7 @@ impl CandPopup {
     }
 
     /// Row under screen point (x, y), or None when hidden or outside any row.
+    #[cfg(test)]
     pub fn hit(&self, x: i32, y: i32) -> Option<usize> {
         if !self.visible {
             return None;
