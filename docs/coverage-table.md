@@ -1,6 +1,6 @@
 # SwiftRight coverage table (generated)
 
-Generated from `docs/proven-controls.json` (status date 2026-10-15) by `factory/tools/proven-controls/coverage_table.py`. Do not edit by hand.
+Generated from `docs/proven-controls.json` (status date 2026-10-17) by `factory/tools/proven-controls/coverage_table.py`. Do not edit by hand.
 
 Grades: **A** delivered and independently reviewed; **B** delivered with caveats; **C** delivered, passed N=20 paired gates, not yet reviewed; **D** in progress; **E** not delivered.
 The grade is the best block's; read that block's caveats in `docs/proven-controls.json` before relying on an argument combination. An API not listed here is not proven.
@@ -158,11 +158,14 @@ The grade is the best block's; read that block's caveats in `docs/proven-control
 | `accessibilityHint` | B | swiftui.accessibility | 5/5 |
 | `accessibilityLabel` | B | swiftui.accessibility | 5/5 |
 | `accessibilityValue` | B | swiftui.accessibility | 5/5 |
+| `antialiased` | B | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
 | `AnyTransition` | B | swiftui.opacity-transition | 7/7 |
 | `AnyTransition.move` | B | swiftui.opacity-transition | 7/7 |
 | `AnyTransition.opacity` | B | swiftui.opacity-transition | 7/7 |
 | `AnyView` | B | swiftui.text-views | 8/8 |
+| `aspectRatio` | B | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
 | `AsyncStream` | B | swiftui.task-asyncstream | 6/6 |
+| `BackgroundStyle` | B | swiftui.color-scheme | 12/12 |
 | `Bindable` | B | swiftui.observation | 6/6 |
 | `Bindable.dynamicMember` | B | swiftui.observation | 6/6 |
 | `Bindable.Observation` | B | swiftui.observation | 6/6 |
@@ -171,17 +174,26 @@ The grade is the best block's; read that block's caveats in `docs/proven-control
 | `blue` | B | swiftui.observation | 6/6 |
 | `CGImageSourceCreateImageAtIndex` | B | swiftui.image-data | 3/3 |
 | `CGImageSourceCreateWithData` | B | swiftui.image-data | 3/3 |
+| `clipped` | B | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
+| `Color.accent` | B | swiftui.color-scheme | 12/12 |
+| `Color.primary` | B | swiftui.color-scheme | 12/12 |
+| `Color.secondary` | B | swiftui.color-scheme | 12/12 |
+| `ColorScheme` | B | swiftui.color-scheme | 12/12 |
+| `ColorScheme.dark` | B | swiftui.color-scheme | 12/12 |
+| `ColorScheme.light` | B | swiftui.color-scheme | 12/12 |
 | `contains` | B | swiftui.on-hover | 4/4 |
 | `continuation` | B | swiftui.task-asyncstream | 6/6 |
 | `decode` | B | swiftui.image-data | 3/3 |
 | `Divider` | B | swiftui.spacer-divider | 15/15 |
 | `EmptyView` | B | swiftui.compat | 6/6 |
-| `Environment` | B | swiftui.compat | 6/6 |
+| `Environment` | B | swiftui.color-scheme | 12/12 |
 | `EnvironmentKey` | B | swiftui.compat | 6/6 |
 | `EnvironmentValues` | B | swiftui.compat | 6/6 |
+| `EnvironmentValues.colorScheme` | B | swiftui.color-scheme | 12/12 |
 | `FactoryStandIn` | B | swiftui.on-hover | 4/4 |
 | `filter` | B | swiftui.on-hover | 4/4 |
 | `first` | B | swiftui.on-hover | 4/4 |
+| `fixedSize` | B | swiftui.layout-priority | 6/6 pixel-exact on 3d58196a3-3dc0ffc8 + 8/8 block gate at N=20 on 3d3c6f5c2-0a0d1f39 |
 | `focused` | B | swiftui.focus-state | 4/4 |
 | `FocusState` | B | swiftui.focus-state | 4/4 |
 | `FocusState.Binding` | B | swiftui.focus-state | 4/4 |
@@ -194,8 +206,9 @@ The grade is the best block's; read that block's caveats in `docs/proven-control
 | `id` | B | swiftui.text-views | 8/8 |
 | `ImageDecoder` | B | swiftui.image-data | 3/3 |
 | `init` | B | swiftui.text-views | 8/8 |
+| `interpolation` | B | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
 | `last` | B | swiftui.on-hover | 4/4 |
-| `layoutPriority` | B | swiftui.layout-priority | 6/6 |
+| `layoutPriority` | B | swiftui.layout-priority | 6/6 pixel-exact on 3d58196a3-3dc0ffc8 + 8/8 block gate at N=20 on 3d3c6f5c2-0a0d1f39 |
 | `listRowBackground` | B | swiftui.list-row-style | 8/8 |
 | `listRowSeparator` | B | swiftui.list-row-style | 8/8 |
 | `makeStream` | B | swiftui.task-asyncstream | 6/6 |
@@ -203,53 +216,41 @@ The grade is the best block's; read that block's caveats in `docs/proven-control
 | `Observation.Observable` | B | swiftui.observation | 6/6 |
 | `onChange` | B | swiftui.compat | 6/6 |
 | `onHover` | B | swiftui.on-hover | 4/4 |
+| `onSubmit` | B | swiftui.textfield | 7/7 |
 | `onTapGesture` | B | swiftui.on-hover | 4/4 |
 | `opacity` | B | swiftui.opacity-transition | 7/7 |
 | `orange` | B | swiftui.observation | 6/6 |
+| `preferredColorScheme` | B | swiftui.color-scheme | 12/12 |
 | `purple` | B | swiftui.observation | 6/6 |
 | `red` | B | swiftui.observation | 6/6 |
+| `scaledToFill` | B | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
+| `ShapeStyle.A0` | B | swiftui.color-scheme | 12/12 |
 | `Slider` | B | swiftui.slider | 13/13 |
 | `Spacer` | B | swiftui.spacer-divider | 15/15 |
 | `Spacer.minLength` | B | swiftui.spacer-divider | 15/15 |
 | `stream` | B | swiftui.task-asyncstream | 6/6 |
-| `system` | B | swiftui.system-symbols | 9/9 |
+| `SubmitTriggers` | B | swiftui.textfield | 7/7 |
+| `SubmitTriggers.text` | B | swiftui.textfield | 7/7 |
+| `system` | B | swiftui.system-font | 9/9 |
 | `task` | B | swiftui.task-asyncstream | 6/6 |
 | `textCase` | B | swiftui.font-custom | 6/6 |
-| `textFieldStyle` | B | swiftui.focus-state | 4/4 |
+| `TextFieldStyle` | B | swiftui.textfield | 7/7 |
+| `textFieldStyle` | B | swiftui.textfield | 7/7 |
+| `TextFieldStyle.A0` | B | swiftui.textfield | 7/7 |
 | `timeIntervalSince` | B | swiftui.compat | 6/6 |
 | `toggle` | B | swiftui.observation | 6/6 |
+| `Toggle.A4` | B | swiftui.toggle | 6/6 |
+| `Toggle.isOn` | B | swiftui.toggle | 6/6 |
 | `transition` | B | swiftui.opacity-transition | 7/7 |
 | `View.focused` | B | swiftui.focus-state | 4/4 |
+| `View.onSubmit` | B | swiftui.textfield | 7/7 |
 | `View.opacity` | B | swiftui.opacity-transition | 7/7 |
+| `View.preferredColorScheme` | B | swiftui.color-scheme | 12/12 |
 | `View.task` | B | swiftui.task-asyncstream | 6/6 |
+| `View.textFieldStyle` | B | swiftui.textfield | 7/7 |
 | `View.transition` | B | swiftui.opacity-transition | 7/7 |
 | `ViewModifier` | B | swiftui.text-views | 8/8 |
+| `weight` | B | swiftui.system-font | 9/9 |
 | `yield` | B | swiftui.task-asyncstream | 6/6 |
-| `antialiased` | C | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
-| `aspectRatio` | C | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
-| `clipped` | C | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
-| `interpolation` | C | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
-| `scaledToFill` | C | foundations.image-layout | 10/10 at N=20 (200 pairs); negative controls: 3 of 4 fail on both cases, straight-alpha fails on the alpha case |
-| `BackgroundStyle` | E | swiftui.color-scheme | 12/12 |
-| `Color.accent` | E | swiftui.color-scheme | 12/12 |
-| `Color.primary` | E | swiftui.color-scheme | 12/12 |
-| `Color.secondary` | E | swiftui.color-scheme | 12/12 |
-| `ColorScheme` | E | swiftui.color-scheme | 12/12 |
-| `ColorScheme.dark` | E | swiftui.color-scheme | 12/12 |
-| `ColorScheme.light` | E | swiftui.color-scheme | 12/12 |
-| `EnvironmentValues.colorScheme` | E | swiftui.color-scheme | 12/12 |
-| `onSubmit` | E | swiftui.textfield | 7/7 |
-| `preferredColorScheme` | E | swiftui.color-scheme | 12/12 |
-| `ShapeStyle.A0` | E | swiftui.color-scheme | 12/12 |
-| `SubmitTriggers` | E | swiftui.textfield | 7/7 |
-| `SubmitTriggers.text` | E | swiftui.textfield | 7/7 |
-| `TextFieldStyle` | E | swiftui.textfield | 7/7 |
-| `TextFieldStyle.A0` | E | swiftui.textfield | 7/7 |
-| `Toggle.A4` | E | swiftui.toggle | 6/6 |
-| `Toggle.isOn` | E | swiftui.toggle | 6/6 |
-| `View.onSubmit` | E | swiftui.textfield | 7/7 |
-| `View.preferredColorScheme` | E | swiftui.color-scheme | 12/12 |
-| `View.textFieldStyle` | E | swiftui.textfield | 7/7 |
-| `weight` | E | swiftui.system-font | 9/9 |
 
-Totals: A: 145, B: 73, C: 5, E: 21 (244 APIs).
+Totals: A: 145, B: 100 (245 APIs).
