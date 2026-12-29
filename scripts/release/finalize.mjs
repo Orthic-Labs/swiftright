@@ -1,6 +1,6 @@
 // right-git releaseChain entry points for SliceApp: signs and finalizes the EXACT unsigned candidate built earlier in the same run.
 //   windows   unpack the unsigned MSIX candidate, verify it against its seal, re-pack and sign it with `right-package msix`
-//   macos     extract the unsigned .app from the candidate DMG, sign + notarize + staple it, rebuild the DMG, sign + notarize + staple that
+//   macos     extract the unsigned .app from the candidate archive, sign + notarize + staple it, build the DMG, sign + notarize + staple that
 //   qualify   verify the finalized Windows package (seal, Authenticode) and install/uninstall it on the runner
 //   verify-evidence | publish   fail closed: SliceApp candidates never publish (admission forces publish=false)
 // This file only orchestrates. Signing, notarization, stapling, DMG and MSIX mechanics all come from RightKit's right-package.
@@ -113,20 +113,16 @@ async function finalizeMacos() {
   const unsignedRoot = need("RIGHT_GIT_UNSIGNED_CANDIDATE_ROOT");
   const outRoot = path.resolve(need("RIGHT_GIT_FINALIZED_MACOS_ROOT"));
   const revision = need("RIGHT_GIT_SOURCE_REVISION");
-  const dmg = findFile(unsignedRoot, "SliceApp_0.1.0_arm64.dmg");
+  const archive = findFile(unsignedRoot, "SliceApp_0.1.0_arm64-unsigned.app.zip");
   const identity = JSON.parse(readFileSync(findFile(unsignedRoot, "build-identity.json"), "utf8"));
-  const unsignedSha = sha256(dmg);
-  if (unsignedSha !== identity.dmgSha256) throw new Error(`unsigned DMG sha256 ${unsignedSha} differs from the candidate identity ${identity.dmgSha256}`);
+  const unsignedSha = sha256(archive);
+  if (unsignedSha !== identity.appZipSha256) throw new Error(`unsigned app archive sha256 ${unsignedSha} differs from the candidate identity ${identity.appZipSha256}`);
   if (identity.sourceRevision !== revision) throw new Error(`candidate was built from ${identity.sourceRevision}, expected ${revision}`);
-  log(`exact unsigned candidate ${path.basename(dmg)} sha256 ${unsignedSha}`);
+  log(`exact unsigned candidate ${path.basename(archive)} sha256 ${unsignedSha}`);
 
   const work = tmp("mac-finalize");
-  const mount = path.join(work, "mnt");
-  mkdirSync(mount);
+  run("/usr/bin/ditto", ["-x", "-k", archive, work]);
   const app = path.join(work, "SliceApp.app");
-  run("hdiutil", ["attach", dmg, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount]);
-  try { run("/usr/bin/ditto", [path.join(mount, "SliceApp.app"), app]); }
-  finally { detachMount(mount); }
   const exeSha = sha256(path.join(app, "Contents", "MacOS", "SliceApp"));
   if (exeSha !== identity.executableSha256) throw new Error(`candidate app executable ${exeSha} differs from the candidate identity ${identity.executableSha256}`);
   log("candidate app executable matches the candidate identity");
@@ -152,7 +148,7 @@ async function finalizeMacos() {
 
   writeJson(path.join(outRoot, "finalize-evidence.json"), {
     schema: 1, platform: "macos", architecture: "arm64", sourceRevision: revision,
-    unsignedCandidate: { file: path.basename(dmg), sha256: unsignedSha, executableSha256: exeSha },
+    unsignedCandidate: { file: path.basename(archive), sha256: unsignedSha, executableSha256: exeSha },
     signed: { file: path.basename(finalDmg), sha256: sha256(finalDmg), sizeBytes: statSync(finalDmg).size },
     checks: ["codesign --verify --strict (dmg)", "stapler validate (app, dmg)", "codesign --verify --deep --strict (app in dmg)", "spctl --assess --type execute (app in dmg)"],
   });

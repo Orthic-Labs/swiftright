@@ -166,6 +166,7 @@ jobs:
             factory/native/windows/wgc-record
             packages
             probes/sr0-s/fresh-runtime
+            scripts/windows
             factory/pipeline
             factory/tools
           sparse-checkout-cone-mode: true
@@ -207,6 +208,9 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $swift.DirectoryName
           if ($runtime) { Add-Content -Path $env:GITHUB_PATH -Value $runtime }
           & $swift.FullName --version
+      - name: Select the MSVC toolset Swift 6.4.0 accepts
+        shell: pwsh
+        run: ./scripts/windows/select-msvc.ps1
       - name: Toolchain
         run: swift --version
       # ffmpeg is not in the windows-2025 image readme (checked 17 Oct 2026), so the screen recording installs it from Chocolatey (Chocolatey 2.7.4 is listed).

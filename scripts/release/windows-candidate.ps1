@@ -81,6 +81,7 @@ if ($Action -eq 'build') {
     if ($swiftSha256 -like '__*') { Fail 'Swift installer sha256 pin is not set' }
     $runtimeBin = $null
     Step 'Install Swift 6.4.0' { $script:runtimeBin = Install-Swift }
+    Step 'Select MSVC 14.44' { & (Join-Path $PSScriptRoot '..\windows\select-msvc.ps1') }
 
     Step 'Prepare SliceApp configuration' {
         $env:SWIFT_RUNTIME_BIN = $script:runtimeBin
