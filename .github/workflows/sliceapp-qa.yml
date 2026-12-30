@@ -66,21 +66,10 @@ jobs:
           $failed = @()
           foreach ($id in 'invalid-receipts', 'windows-selfcheck', 'windows-build', 'windows-launch', 'windows-journey') {
               Write-Host "== $id"
-              & "$env:RUNNER_TEMP\qa-bin\qa-journeys.exe" run --root . --commit $env:GITHUB_SHA --stored "$env:RUNNER_TEMP\qa-record.json" --out "$env:RUNNER_TEMP\qa-out\$id" --id $id
+              & "$env:RUNNER_TEMP\qa-bin\qa-journeys.exe" run --root . --commit $env:GITHUB_SHA --stored "$env:RUNNER_TEMP\qa-record.json" --out "$env:RUNNER_TEMP\qa-out\$id" --id $id --show-output
               if ($LASTEXITCODE -ne 0) { $failed += $id }
           }
           if ($failed) { throw "failed journeys: $($failed -join ', ')" }
-      # The runner records only that a test failed; the test's own messages say why. The job stays failed.
-      - name: Show the restart test's messages after a failure
-        if: ${{ failure() }}
-        shell: pwsh
-        working-directory: examples/SliceApp/qa/go
-        env:
-          SLICEAPP_QA_RUN: "1"
-        run: |
-          $test = Get-ChildItem "$env:RUNNER_TEMP\gate-home" -Recurse -Filter sliceapp-qa.test.exe | Select-Object -First 1
-          & $test.FullName '-test.v' '-test.run=^TestWindowsJourney$'
-          exit 0
       - name: Upload journey evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
