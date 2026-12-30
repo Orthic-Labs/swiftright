@@ -1,7 +1,7 @@
 #!/bin/sh
-# SliceApp QA driver (macOS). Called from rightkit-qa scenarios (qa/scenarios/macos/*.scenario.toml) as
+# SliceApp QA driver (macOS). Called from the Go tests in qa/go (journeys.toml) as
 #   qa/drive-mac.sh <selfcheck|build|launch|journey>
-# with the working directory examples/SliceApp. Contract: stdout carries exactly ONE JSON object (the step result the scenario
+# with the working directory examples/SliceApp. Contract: stdout carries exactly ONE JSON object (the step result the test
 # asserts on), every log line goes to stderr, exit code 0 only when result.ok is true.
 #
 # HEADLESS HOST RULE: this script never launches SliceApp on the host Mac (it is Adrian's working machine). The app only ever runs
@@ -149,7 +149,7 @@ DIAG='[]'
 if [ -n "${RIGHT_RELEASE_QA_COMMIT:-}" ] && [ "$RIGHT_RELEASE_QA_COMMIT" != "$COMMIT" ]; then die "RIGHT_RELEASE_QA_COMMIT $RIGHT_RELEASE_QA_COMMIT differs from the checkout HEAD $COMMIT"; fi
 
 assert_build() {
-  [ -f "$BUILD_RECORD" ] || die "no .build/qa-build.json: the build case (app.build scenario) must run first"
+  [ -f "$BUILD_RECORD" ] || die "no .build/qa-build.json: the build case (the build journey) must run first"
   rec_commit=$(plutil -extract commit raw -o - "$BUILD_RECORD" 2>/dev/null)
   [ "$rec_commit" = "$COMMIT" ] || die "staged build is for commit $rec_commit, checkout is $COMMIT"
   codesign --verify --deep --strict "$APP" >&2 || die "staged bundle signature failed"

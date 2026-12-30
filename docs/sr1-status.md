@@ -440,3 +440,8 @@ Each gate's measurements are in its pair.json. Oracle PASS-WITH-CAVEATS; the Gro
 - factory-pairs 52711332821 (28 cases, N=3, renderer-0.10-c13b62a4, four attempts) covered the 9 failed cases, the 12 harness-stopped cases, `checkbox-on-v1` and the 6 other text-origin cases: 27 pass, 0 fail. The last, `stack-overlay-centered-execution-v9`, got no `xcode-27` runner until run 52743795735 on `master`, where it passed.
 - With the runs above: **blocks 1-20 are 128 pass, 0 fail** of 128. Still the pinned renderer, not today's renderer source.
 - The 9 failures were the gate, not Windows rendering: since #80 it looked for the old dark caret and scanned the focus ring as ink (#101). This replaces the `shift-tab-v1` in-process capture explanation above.
+
+## 30 December: SliceApp QA on the RightKit journey runner
+- Windows (`sliceapp-qa` run 52791920835, `master` `7cc90ce1f`, windows-2025): `invalid-receipts`, `windows-selfcheck`, `windows-build`, `windows-launch`, `windows-journey` passed. One green journey run after the ownership-record fix (#114); the failure it fixes was intermittent.
+- Mac (local, `338526246`, app runs in a Tart VM): `invalid-receipts`, `macos-selfcheck`, `macos-build`, `macos-launch`, `macos-journey` passed. `macos-journey` does not drive the UI: the driver edits `rows.json` between two launches.
+- The `rightkit-qa.toml` scenarios are removed. These runs are source-stage checks, not release receipts.
