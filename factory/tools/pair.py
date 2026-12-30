@@ -117,6 +117,11 @@ def write_build_info(out, case, stage, stage_dir, renderer):
     print(f"build: stage {meta['name']} ({meta['mode']}{', DIRTY' if meta.get('dirty') else ''}) renderer sha256 {sha.strip()[:12]}", flush=True)
 
 
+def uses_swiftpm(case):
+    """A Mac host is a SwiftPM package only with target sources in Sources/MacHost; other layouts that ship a Package.swift are compiled with swiftc (#100)."""
+    return (case / "mac-source/Package.swift").is_file() and (case / "mac-source/Sources/MacHost").is_dir()
+
+
 def mac(case, name, runs, out, clock=None, strict=False):
     mdir = out / "mac"; mdir.mkdir(parents=True, exist_ok=True)
     cache_paths.preflight("pair.py Mac capture")
@@ -135,7 +140,7 @@ def mac(case, name, runs, out, clock=None, strict=False):
     mac_launch = json.loads(pj.read_text()).get("macLaunch", "") if pj.is_file() else ""   # "open": start the host as a real app through LaunchServices (issue #79)
     mac_args = json.loads(pj.read_text()).get("macArgs", []) if pj.is_file() else []   # extra host arguments for the case (e.g. ["--press", "1"])
     mac_args = [a.replace("{repo}", str(Path(__file__).resolve().parents[2])) for a in mac_args]   # "{repo}" makes a resource path independent of the working directory (CI, Dell, Mac)
-    if (case / "mac-source/Package.swift").is_file():
+    if uses_swiftpm(case):
         # A case whose Mac host needs SwiftPM dependencies (issue #68: swift-markdown-ui) ships mac-source/Package.swift (executable target MacHost, path Sources/MacHost).
         # The case sources and the shared tool sources picked above are copied into one package tree under the build root and built there; the executable goes to the run root as `host`.
         pdir = build / "macpkg" / name
