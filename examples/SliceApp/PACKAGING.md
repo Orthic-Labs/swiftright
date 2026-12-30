@@ -33,7 +33,7 @@ Build and sign on the native host, Windows through `win`; upload only an exact b
 | `scripts/make-local-appinstaller.mjs`, `scripts/serve-local-feed.ps1` | Local App Installer feed for the Sandbox (F8) |
 | `scripts/interrupt-windows-install.ps1` | Real interrupted-update experiment (F6) |
 | `scripts/prepackage-windows.ps1`, `scripts/prepackage-mac.sh` | Build the app and assemble what gets signed: an unsigned MSIX, unpacked again for QA, and an unsigned `dist/mac/SliceApp.app` |
-| `rightkit-qa.toml`, `qa/` | QA plan (see "QA"): `qa/scenarios/windows` and `qa/scenarios/macos` (engine-target scenarios), drivers `qa/drive-windows.ps1` (UIA, window-targeted) and `qa/drive-mac.sh` + `qa/mac-probe.swift` (app runs only in a Tart VM), `qa/dev/` self-checks that launch nothing |
+| `journeys.toml`, `qa/` | QA plan (see "QA"): the journey list, the Go tests in `qa/go`, drivers `qa/drive-windows.ps1` (UIA, window-targeted) and `qa/drive-mac.sh` + `qa/mac-probe.swift` (app runs only in a Tart VM) |
 
 Data: rows persist to `rows.json` (schema 1, atomic write):
 - macOS: `~/Library/Application Support/SliceApp/rows.json`
@@ -168,11 +168,11 @@ has no Rust and is outside this proof.
 
 ## QA
 
-QA informs a release and does not block one. Each scenario states what it proves; run it on the host that built the app.
+QA informs a release and does not block one. Run each journey on the host that built the app.
 
-Plan: SliceApp is native Swift, so the runner's `ui` target (in-app rightkit-control server + webview) does not apply. Every scenario is an `engine`-target scenario: one
-`cli` step runs a per-platform driver that prints one JSON object, and the scenario asserts on it (`rightkit-qa.toml`, `qa/scenarios/<platform>/`). Scenarios per platform:
-`app.build` (build and stage the payload), `app.launch` (floor `smoke.launch`), `journey.restart-keeps-data` (floor `journey`).
+Plan: `journeys.toml` lists RightKit `qa-journeys` journeys of the `sdk` surface. Each runs one Go test in `qa/go`, which starts a
+per-platform driver that prints one JSON object, asserts on its values and then confirms cleanup. Journeys per platform:
+`selfcheck` (no build, no launch), `build`, `launch` and `journey` (restart keeps data), plus `invalid-receipts` for the assertions.
 
 | | Windows (`qa/drive-windows.ps1`) | macOS (`qa/drive-mac.sh`) |
 |---|---|---|
@@ -186,16 +186,14 @@ Limits, stated so a receipt is not over-read: the installed stage is NOT impleme
 gated; the R5 Sandbox checks W03 to W05 are the installed-launch equivalent, outside RightKit's receipt). The Mac journey cannot see the UI and cannot detect a load failure that leaves
 the file untouched; the macOS exit status is not observable for an app started through `open`. Mac window geometry needs the VM's ssh user to have a window-server session (auto-login in the base VM).
 
-Commands (QA opens SliceApp windows on Windows: run it only on a free desktop):
+Run: Windows journeys run on a hosted runner through the `sliceapp-qa` workflow (explicit dispatch). Mac journeys need a Mac with Tart:
+store a `sliceapp-qa` build with `gate`, then from `examples/SliceApp` run
 
 ```sh
-# no window, no VM, no build (runner -> driver -> JSON path only):
-rightkit-qa run --config rightkit-qa.toml qa/dev/selfcheck-windows.scenario.toml     # Windows
-rightkit-qa run --config rightkit-qa.toml qa/dev/selfcheck-macos.scenario.toml       # macOS
+SLICEAPP_QA_RUN=1 qa-journeys run --root . --commit <sha> --stored <gate stored record> --out <dir> --id <journey>
 ```
 
-The scenarios themselves are in `qa/scenarios/<platform>`; `rightkit-qa run` takes one the same way. The receipts that bound a QA pass to a
-build came from the deleted tool and have no successor here.
+The checkout must be clean. These runs are source-stage checks; they do not produce a receipt that binds a release to a build.
 
 ## Local App Installer feed (F8)
 

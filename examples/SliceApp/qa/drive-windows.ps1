@@ -1,8 +1,8 @@
-# SliceApp QA driver (Windows). Called from rightkit-qa scenarios (qa\scenarios\windows\*.scenario.toml) as
+# SliceApp QA driver (Windows). Called from the Go tests in qa/go (journeys.toml) as
 #   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File qa\drive-windows.ps1 <selfcheck|build|launch|journey>
 # with the working directory examples\SliceApp.
 #
-# Contract: stdout carries exactly ONE JSON object (the step result the scenario asserts on); every log line goes to stderr.
+# Contract: stdout carries exactly ONE JSON object (the step result the test asserts on); every log line goes to stderr.
 # Exit code 0 only when result.ok is true. The result always carries `error` (null on success) and `diagnostics`.
 #
 # What it drives: the STAGED payload .build\msix-stage\SliceApp.exe (the flat directory unpacked from the MSIX),
@@ -293,7 +293,7 @@ function Summarize-Session($Session, $Rows) {
 # ---------------------------------------------------------------------------------------------------- build provenance
 
 function Assert-Build {
-    if (-not (Test-Path -LiteralPath $script:BuildRecord)) { throw 'no .build\qa-build.json: the build case (app.build scenario) must run first' }
+    if (-not (Test-Path -LiteralPath $script:BuildRecord)) { throw 'no .build\qa-build.json: the build case (the build journey) must run first' }
     $rec = Get-Content -Raw -LiteralPath $script:BuildRecord | ConvertFrom-Json
     if ([string]$rec.commit -ne $script:Result.commit) { throw ('staged build is for commit ' + $rec.commit + ', checkout is ' + $script:Result.commit) }
     if (-not (Test-Path -LiteralPath $script:Exe)) { throw "staged exe missing: $script:Exe" }
