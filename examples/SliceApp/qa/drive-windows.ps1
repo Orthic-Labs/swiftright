@@ -40,11 +40,7 @@ function Get-DataRoot {
     $d = [string]$env:SLICEAPP_QA_DATA
     # The runner canonicalizes paths to the \\?\ verbatim form on Windows; PowerShell's Join-Path/Test-Path/New-Item reject it ("drive is null").
     if ($d.StartsWith('\\?\') -and $d.Length -gt 6 -and $d[5] -eq ':') { $d = $d.Substring(4) }
-    if (-not $d) {
-        $d = Join-Path ([IO.Path]::GetTempPath()) ('sliceapp-qa-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-        $script:Result.dataRootAutoCreated = $true
-        Log ('SLICEAPP_QA_DATA not set; using ' + $d)
-    }
+    if (-not $d -or -not [IO.Path]::IsPathRooted($d)) { throw "an absolute SLICEAPP_QA_DATA is required" }
     New-Item -ItemType Directory -Force -Path $d | Out-Null
     return $d
 }
@@ -76,6 +72,16 @@ function Start-App([string]$Exe, [string]$LocalAppData, [string]$Label) {
     $psi.EnvironmentVariables['LOCALAPPDATA'] = $LocalAppData
     $p = [System.Diagnostics.Process]::Start($psi)
     [void]$script:Started.Add($p)
+    if ($env:SLICEAPP_QA_MANAGED -eq '1') {
+        try {
+            $record = [ordered]@{ pid = $p.Id; ticks = $p.StartTime.ToUniversalTime().Ticks.ToString(); exe = $p.Path } | ConvertTo-Json -Compress
+            [IO.File]::AppendAllText((Join-Path $env:SLICEAPP_QA_DATA 'windows-owned.jsonl'), $record + "
+", (New-Object Text.UTF8Encoding($false)))
+        } catch {
+            try { $p.Kill(); [void]$p.WaitForExit(5000) } catch {}
+            throw 'cannot record ownership of the started app'
+        }
+    }
     Log ("started $Label pid=" + $p.Id)
     return @{ proc = $p; out = $p.StandardOutput.ReadToEndAsync(); err = $p.StandardError.ReadToEndAsync(); label = $Label }
 }
@@ -287,6 +293,8 @@ function Assert-Build {
     if ([string]$rec.commit -ne $script:Result.commit) { throw ('staged build is for commit ' + $rec.commit + ', checkout is ' + $script:Result.commit) }
     if (-not (Test-Path -LiteralPath $script:Exe)) { throw "staged exe missing: $script:Exe" }
     if ((Get-Sha $script:Exe) -ne [string]$rec.exeSha256) { throw 'staged SliceApp.exe changed since the build case recorded it' }
+    $renderer = Join-Path $script:StageDir 'swiftright_render.dll'
+    if (-not (Test-Path -LiteralPath $renderer) -or (Get-Sha $renderer) -ne [string]$rec.rendererSha256) { throw 'staged renderer changed' }
     $script:Result.build = [ordered]@{ commit = [string]$rec.commit; exeSha256 = [string]$rec.exeSha256; rendererSha256 = [string]$rec.rendererSha256 }
 }
 
@@ -429,6 +437,12 @@ try {
 } finally {
     foreach ($p in $script:Started) { try { if (-not $p.HasExited) { $p.Kill(); Log ('killed leftover pid ' + $p.Id) } } catch { } }
 }
+$script:Result.cleanupVerified = $true
+foreach ($p in $script:Started) {
+    try { if (-not $p.HasExited) { $script:Result.cleanupVerified = $false } }
+    catch { $script:Result.cleanupVerified = $false }
+}
+if (-not $script:Result.cleanupVerified) { $script:Result.ok = $false; $script:Result.error = 'owned process cleanup unconfirmed' }
 $script:Result.diagnostics = @($script:AllDiagnostics)
 if ($script:Result.diagnostics.Count -gt 0) { $script:Result.ok = $false; if (-not $script:Result.error) { $script:Result.error = 'the app printed SWR_/SLICE_ error lines' } }
 [Console]::Out.WriteLine((ConvertTo-Json -InputObject $script:Result -Depth 8 -Compress))

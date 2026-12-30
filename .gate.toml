@@ -1,3 +1,13 @@
 [ci]
 workflow = "ci.yml"
 ref = "master"
+
+[workspace.sliceapp-qa]
+dir = "examples/SliceApp/qa/go"
+kind = "go"
+toolchain = "go1.27.5"
+build = [
+  { cmd = 'go test -c -o "$GATE_TARGET_DIR/sliceapp-qa.test" .', outputs = ["sliceapp-qa.test{exe}"], systems = ["macos", "linux"] },
+  { cmd = 'go test -c -o "%GATE_TARGET_DIR%\sliceapp-qa.test.exe" .', outputs = ["sliceapp-qa.test{exe}"], systems = ["windows"] },
+]
+tests = ["go test -run ^TestRejectsInvalidReceipts$ ."]

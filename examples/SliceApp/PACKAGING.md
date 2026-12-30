@@ -1,3 +1,7 @@
+# SDK QA qualification
+
+Run stored Go journeys from journeys.toml with SLICEAPP_QA_RUN=1. Build before launch and journey. The macOS driver launches only in a disposable Tart VM. Windows uses target-only UI Automation and a fresh local profile. Source QA does not prove installed-package behavior.
+
 # SliceApp packaging
 
 RightKit's `right-package` (Go) signs, notarizes and packs SliceApp since 28 December 2026. RightKit deleted its Node release tool
