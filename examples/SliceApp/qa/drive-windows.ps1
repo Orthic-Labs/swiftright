@@ -27,7 +27,11 @@ $script:Result = [ordered]@{ ok = $false; case = $Case; platform = 'windows'; st
 $script:AllDiagnostics = New-Object System.Collections.ArrayList
 
 function Log([string]$m) { [Console]::Error.WriteLine('[sliceapp-qa] ' + $m) }
-function Get-Sha([string]$p) { return (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash }
+# Hashed with .NET: under the Go test, Windows PowerShell did not find Get-FileHash (run 52760935135).
+function Get-Sha([string]$p) {
+    $h = [Security.Cryptography.SHA256]::Create(); $s = [IO.File]::OpenRead($p)
+    try { return [BitConverter]::ToString($h.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose(); $h.Dispose() }
+}
 function Write-Utf8([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, (New-Object System.Text.UTF8Encoding($false))) }
 
 function Get-HeadCommit {
