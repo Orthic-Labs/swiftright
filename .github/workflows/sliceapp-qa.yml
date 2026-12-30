@@ -61,6 +61,8 @@ jobs:
           & .\scripts\release\windows-candidate.ps1 -Action build
           # The candidate script leaves its own working folder behind, so name the full path.
           Set-Location (Join-Path $env:GITHUB_WORKSPACE 'examples\SliceApp')
+          # The runner creates each journey's folder, not the folder above it.
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\qa-out" | Out-Null
           $failed = @()
           foreach ($id in 'invalid-receipts', 'windows-selfcheck', 'windows-build', 'windows-launch', 'windows-journey') {
               Write-Host "== $id"
