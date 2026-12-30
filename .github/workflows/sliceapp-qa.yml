@@ -59,7 +59,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # Installs the pinned Swift toolchain and leaves it, the runtime path and the pinned renderer in this process's environment.
           & .\scripts\release\windows-candidate.ps1 -Action build
-          Set-Location examples\SliceApp
+          # The candidate script leaves its own working folder behind, so name the full path.
+          Set-Location (Join-Path $env:GITHUB_WORKSPACE 'examples\SliceApp')
           $failed = @()
           foreach ($id in 'invalid-receipts', 'windows-selfcheck', 'windows-build', 'windows-launch', 'windows-journey') {
               Write-Host "== $id"
