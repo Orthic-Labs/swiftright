@@ -429,3 +429,9 @@ Each gate's measurements are in its pair.json. Oracle PASS-WITH-CAVEATS; the Gro
   - Set no IMM forms while associated: they end the TSF composition.
   - Merge each IME edit into the host's marked range: the host's replace-and-mark commits the rest.
   - TSF IMEs report the candidate list through `ITfUIElementSink`, not IMN_OPENCANDIDATE.
+
+## 30 December: hosted-runner re-check at `48237c719`
+- **Pass**, all on GitHub-hosted runners: swift-host-tests 52692459479 (Mac, Windows, Python), ci 52693818428, proven-controls 52696554424, render-windows 52689130966, probe-f0-text 52690428793, wgc-record 52691744546. Windows Swift uses the MSVC 14.44 toolset (`scripts/windows/select-msvc.ps1`).
+- **Blocks 1-20 are not proven at `48237c719`.** factory-pairs 52593297904 (128 cases, N=3, renderer-0.10-c13b62a4, third attempt): every Windows job passed; compare gave 105 pass, 8 fail, 15 without a Mac capture. A retry of three uncaptured cases (52699313897) passed `interrupt-40-v1` and failed `ime-recompose-v1`, so across the two runs: 106 pass, 9 fail, 13 uncaptured. Neither run exercises today's renderer source.
+- 9 fail: `caret-empty-v1`, `submit-v1`, `programmatic-v1`, `ime-commit-v1`, `shift-tab-v1`, `tab-order-v1`, `ime-cancel-v1`, `ime-composing-v1`, `ime-recompose-v1` (#101). `shift-tab-v1`, the one checked at source, captures the Mac in process, which cannot show the focus ring Windows paints; not yet proven by rerun.
+- 12 of the 13 uncaptured stop in the harness (`factory/tools/pair.py`, #100). The other, `checkbox-on-v1`, got no Mac runner on two retries.
