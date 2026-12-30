@@ -1,0 +1,76 @@
+# SliceApp's Windows QA journeys (examples/SliceApp/journeys.toml) on a hosted runner, so no developer machine is used.
+# The driver drives the app through UI Automation only. QA evidence never gates a release. Dispatch only.
+# The Mac journeys need a Tart VM and stay on the Mac: hosted macOS runners cannot nest virtual machines.
+name: sliceapp-qa
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Enable Windows long paths
+        shell: bash
+        run: git config --system core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Whole, not sparse: gate reads a tracked file that is not checked out as a changed folder.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bogusyogi/rustright
+          ref: b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a
+          persist-credentials: false
+          path: .rustright-gate
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Build the test program through Gate, and the RightKit journey runner
+        shell: bash
+        env:
+          GATE_HOME: ${{ runner.temp }}/gate-home
+          GATE_CACHE_DIR: ${{ runner.temp }}/gate-cache
+        run: |
+          set -euo pipefail
+          (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a" -o "$RUNNER_TEMP/gate-bin/gate.exe" .)
+          rm -rf .rustright-gate
+          "$RUNNER_TEMP/gate-bin/gate.exe" fetch . --workspace sliceapp-qa
+          "$RUNNER_TEMP/gate-bin/gate.exe" build . --workspace sliceapp-qa
+          "$RUNNER_TEMP/gate-bin/gate.exe" stored . --commit "$GITHUB_SHA" --to build --workspace sliceapp-qa > "$RUNNER_TEMP/qa-record.json"
+          GOBIN="$(cygpath -w "$RUNNER_TEMP/qa-bin")" go install -trimpath github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys@9b16b2aab659aed9694d12be65401abd40d03f20
+      - name: Run the Windows journeys
+        shell: pwsh
+        env:
+          SLICEAPP_QA_RUN: "1"
+          RIGHT_GIT_ARTIFACT_ROOT: ${{ runner.temp }}/sliceapp-candidate
+          RIGHT_GIT_SOURCE_REVISION: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Installs the pinned Swift toolchain and leaves it, the runtime path and the pinned renderer in this process's environment.
+          & .\scripts\release\windows-candidate.ps1 -Action build
+          Set-Location examples\SliceApp
+          $failed = @()
+          foreach ($id in 'invalid-receipts', 'windows-selfcheck', 'windows-build', 'windows-launch', 'windows-journey') {
+              Write-Host "== $id"
+              & "$env:RUNNER_TEMP\qa-bin\qa-journeys.exe" run --root . --commit $env:GITHUB_SHA --stored "$env:RUNNER_TEMP\qa-record.json" --out "$env:RUNNER_TEMP\qa-out\$id" --id $id
+              if ($LASTEXITCODE -ne 0) { $failed += $id }
+          }
+          if ($failed) { throw "failed journeys: $($failed -join ', ')" }
+      - name: Upload journey evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sliceapp-qa-windows
+          path: ${{ runner.temp }}/qa-out/**
+          if-no-files-found: warn
