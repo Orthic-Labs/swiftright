@@ -70,15 +70,16 @@ jobs:
               if ($LASTEXITCODE -ne 0) { $failed += $id }
           }
           if ($failed) { throw "failed journeys: $($failed -join ', ')" }
-      # The runner records only that a test failed; the driver's own output says why. The job stays failed.
-      - name: Show the restart driver's output after a failure
+      # The runner records only that a test failed; the test's own messages say why. The job stays failed.
+      - name: Show the restart test's messages after a failure
         if: ${{ failure() }}
         shell: pwsh
-        working-directory: examples/SliceApp
+        working-directory: examples/SliceApp/qa/go
         env:
-          SLICEAPP_QA_DATA: ${{ runner.temp }}\qa-debug
+          SLICEAPP_QA_RUN: "1"
         run: |
-          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File qa\drive-windows.ps1 journey
+          $test = Get-ChildItem "$env:RUNNER_TEMP\gate-home" -Recurse -Filter sliceapp-qa.test.exe | Select-Object -First 1
+          & $test.FullName '-test.v' '-test.run=^TestWindowsJourney$'
           exit 0
       - name: Upload journey evidence
         if: ${{ always() }}
