@@ -435,3 +435,8 @@ Each gate's measurements are in its pair.json. Oracle PASS-WITH-CAVEATS; the Gro
 - **Blocks 1-20 are not proven at `48237c719`.** factory-pairs 52593297904 (128 cases, N=3, renderer-0.10-c13b62a4, third attempt): every Windows job passed; compare gave 105 pass, 8 fail, 15 without a Mac capture. A retry of three uncaptured cases (52699313897) passed `interrupt-40-v1` and failed `ime-recompose-v1`, so across the two runs: 106 pass, 9 fail, 13 uncaptured. Neither run exercises today's renderer source.
 - 9 fail: `caret-empty-v1`, `submit-v1`, `programmatic-v1`, `ime-commit-v1`, `shift-tab-v1`, `tab-order-v1`, `ime-cancel-v1`, `ime-composing-v1`, `ime-recompose-v1` (#101). `shift-tab-v1`, the one checked at source, captures the Mac in process, which cannot show the focus ring Windows paints; not yet proven by rerun.
 - 12 of the 13 uncaptured stop in the harness (`factory/tools/pair.py`, #100). The other, `checkbox-on-v1`, got no Mac runner on two retries.
+
+## 30 December: blocks 1-20 after #103
+- factory-pairs 52711332821 (28 cases, N=3, renderer-0.10-c13b62a4, four attempts) covered the 9 failed cases, the 12 harness-stopped cases, `checkbox-on-v1` and the 6 other text-origin cases: 27 pass, 0 fail. The last, `stack-overlay-centered-execution-v9`, got no `xcode-27` runner until run 52743795735 on `master`, where it passed.
+- With the runs above: **blocks 1-20 are 128 pass, 0 fail** of 128. Still the pinned renderer, not today's renderer source.
+- The 9 failures were the gate, not Windows rendering: since #80 it looked for the old dark caret and scanned the focus ring as ink (#101). This replaces the `shift-tab-v1` in-process capture explanation above.
