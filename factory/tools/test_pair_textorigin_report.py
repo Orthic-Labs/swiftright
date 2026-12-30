@@ -17,7 +17,7 @@ def field(ink_x=43, sel=None, caret_x=None):
     if sel: d.rectangle([sel[1], 40, sel[2], 70], fill=sel[0])
     d.rectangle([ink_x, 45, ink_x + 3, 68], fill=(33, 33, 33))          # a glyph stem
     d.rectangle([ink_x + 20, 45, ink_x + 40, 68], fill=(33, 33, 33))
-    if caret_x: d.rectangle([caret_x, 40, caret_x + 1, 70], fill=(17, 17, 17))
+    if caret_x: d.rectangle([caret_x, 40, caret_x + 1, 70], fill=r.CARET)
     return im
 
 
@@ -53,7 +53,17 @@ class TextOrigin(unittest.TestCase):
 
     def test_plain_scan_reaches_frame_edge(self):      # scanInteriorPx 0 (plain field): ink at the frame's first column is seen; the bezeled margin 2 skips it
         self.assertEqual(r.analyse(field(25), FRAME, 0)["firstInkX"], 25)
-        self.assertEqual(r.analyse(field(25), FRAME)["firstInkX"], 27)
+        self.assertEqual(r.analyse(field(25), FRAME)["firstInkX"], 28)
+
+    def test_focus_ring_is_neither_ink_nor_selection(self):   # #101: the colours of a Windows capture at x 25, 26 (ring) and 27 (its half pixel)
+        win = field(43); d = ImageDraw.Draw(win)
+        d.rectangle([25, 25, 26, 84], fill=(127, 179, 250)); d.rectangle([27, 25, 27, 84], fill=(191, 217, 252))
+        self.assertEqual(self.verdict(field(43), win), [])
+
+    def test_accent_caret_is_not_selection_and_is_centred(self):
+        a = r.analyse(field(60, None, 39), FRAME)
+        self.assertIsNone(a["selection"])
+        self.assertEqual(r.caret_centre(a["caretX"]), 40.0)
 
     def test_caret_is_reported_not_ink(self):
         a = r.analyse(field(60, None, 41), FRAME)

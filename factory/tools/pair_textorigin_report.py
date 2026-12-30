@@ -12,8 +12,8 @@ Glyph shapes stay excluded (decision 2: Segoe UI vs SF), but WHERE the text star
      over white, (179,215,255)) and the start x (the leftmost column of >= 10 pixels of that exact colour) must be equal within "selectionStartTolerancePx"
      (default 0). The selection's end x and height follow the glyph advances and the line height (Segoe vs SF) and are reported, not gated.
   3. caret: the Mac draws no caret in a window that is never on a display, so its insertion point is read from the field editor (MAC_FACT caretXpx in
-     mac-run-NN.log: firstRect of an empty range at the selection, capture px). With "caret": "macFact" the leftmost column of the Windows caret (a 1-2 px column in the
-     exact caret colour 0x111111) must equal it within "caretTolerancePx" (default 0), for a caret at the text origin (an empty focused field: no glyph advance in it).
+     mac-run-NN.log: firstRect of an empty range at the selection, capture px). With "caret": "macFact" the centre of the Windows caret (the columns in the
+     exact caret colour, the accent) must equal it within "caretTolerancePx" (default 0), for a caret at the text origin (an empty focused field: no glyph advance in it).
      Without "caret" the Windows caret column is reported only.
   4. vertical (sr1-decisions #14): the same ink, measured down the page. firstInkY is the topmost and baseline the lowest ink row of the
      FIRST GLYPH (the run of consecutive ink columns that starts at the first ink column). Taking the first glyph keeps the measure independent of what follows it: a
@@ -31,7 +31,8 @@ from collections import Counter
 from pathlib import Path
 from PIL import Image
 
-CARET = (17, 17, 17)
+CARET = (0, 122, 255)    # TextFieldColors.caret, the accent (#80)
+INTERIOR = 3             # side margin of a bezeled field's scan: the focus ring reaches 1 pt (2.5 px at the capture scale) inside the frame (#80, #101)
 INK_MARGIN = 32          # decision 5: 32/255 anti-aliasing band
 
 
@@ -39,16 +40,16 @@ def lum(p):
     return (299 * p[0] + 587 * p[1] + 114 * p[2]) / 1000
 
 
-def analyse(im, frame, margin=2):
+def analyse(im, frame, margin=INTERIOR):
     x0, y0, x1, y1 = frame
-    # the interior without the rounded corners: `margin` px in from the sides (2 for a bezeled field, which skips the bezel's ink; 0 for a plain
+    # the interior without the rounded corners: `margin` px in from the sides (INTERIOR for a bezeled field, which skips the bezel and the focus ring; 0 for a plain
     # field, "scanInteriorPx" in pair.json), 10 px in from the top and bottom (corner radius 15 px)
     rx0, ry0, rx1, ry1 = x0 + margin, y0 + 10, x1 - margin, y1 - 10
     px = im.load()
     pts = [(x, y, px[x, y]) for y in range(ry0, ry1) for x in range(rx0, rx1)]
     bg = Counter(p for _, _, p in pts).most_common(1)[0][0]
     # selection highlight: saturated light blue (the colour itself is gated, so detect by hue, not value)
-    sel_px = [(x, y, p) for x, y, p in pts if p[2] >= 230 and p[2] - p[0] >= 50 and p[0] <= 200]
+    sel_px = [(x, y, p) for x, y, p in pts if p != CARET and p[2] >= 230 and p[2] - p[0] >= 50 and p[0] <= 200]
     sel = None
     if len(sel_px) >= 50:
         colour = Counter(p for _, _, p in sel_px).most_common(1)[0][0]
@@ -75,6 +76,11 @@ def analyse(im, frame, margin=2):
         first_y = min(y for x, y in inkpts if x in run)
         base_y = max(y for x, y in inkpts if x in run)
     return dict(background=list(bg), firstInkX=min(ink) if ink else None, firstInkY=first_y, baselineY=base_y, selection=sel, caretX=caret_x or None)
+
+
+def caret_centre(cols):
+    """The painter centres the caret on the insertion boundary, so its centre is what the Mac insertion point is compared with."""
+    return (cols[0] + cols[-1] + 1) / 2 if cols else None
 
 
 def signed_range(cfg, sym, lo_key, hi_key):
@@ -126,7 +132,7 @@ def mac_caret_px(out, n):
 def main():
     case, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     cfg = json.loads((case / "pair.json").read_text())["textOriginGate"]
-    margin = int(cfg.get("scanInteriorPx", 2))   # the side margin of the scanned interior (see analyse)
+    margin = int(cfg.get("scanInteriorPx", INTERIOR))   # the side margin of the scanned interior (see analyse)
     rows, bad = [], 0
     for mac_png in sorted((out / "mac").glob("run-[0-9][0-9].png")):
         n = mac_png.stem.split("-")[1]
@@ -138,12 +144,12 @@ def main():
             m, w = analyse(im, frame, margin), analyse(iw, frame, margin)
             why = gate(m, w, cfg)
             if k == 0 and cfg.get("caret") == "macFact":
-                mc, wc = mac_caret_px(out, n), (w["caretX"] or [None])[0]
+                mc, wc = mac_caret_px(out, n), caret_centre(w["caretX"])
                 m["caretXpx"] = mc
                 if mc is None or wc is None:
                     why.append(f"caret: mac insertion point {mc}, windows caret column {wc}")
                 elif abs(wc - mc) > float(cfg.get("caretTolerancePx", 0)):
-                    why.append(f"caret x mac {mc:.2f} != windows column {wc} (tolerance {cfg.get('caretTolerancePx', 0)} px)")
+                    why.append(f"caret x mac {mc:.2f} != windows caret centre {wc} (tolerance {cfg.get('caretTolerancePx', 0)} px)")
             d_ink = (w["firstInkX"] - m["firstInkX"]) if m["firstInkX"] is not None and w["firstInkX"] is not None else None
             rows.append(dict(run=int(n), field=k, frame=frame, ok=not why, why=why, mac=m, windows=w, firstInkDeltaWinMinusMacPx=d_ink, firstInkRangePx=list(signed_range(cfg, int(cfg.get("firstInkTolerancePx", 0)), "firstInkMinPx", "firstInkMaxPx")), scanInteriorPx=margin))
             bad += bool(why)
