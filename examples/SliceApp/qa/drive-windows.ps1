@@ -78,7 +78,8 @@ function Start-App([string]$Exe, [string]$LocalAppData, [string]$Label) {
     [void]$script:Started.Add($p)
     if ($env:SLICEAPP_QA_MANAGED -eq '1') {
         try {
-            $record = [ordered]@{ pid = $p.Id; ticks = $p.StartTime.ToUniversalTime().Ticks.ToString(); exe = $p.Path } | ConvertTo-Json -Compress
+            # $Exe, not $p.Path: Path can still be empty just after Start (run 52776894215).
+            $record = [ordered]@{ pid = $p.Id; ticks = $p.StartTime.ToUniversalTime().Ticks.ToString(); exe = $Exe } | ConvertTo-Json -Compress
             [IO.File]::AppendAllText((Join-Path $env:SLICEAPP_QA_DATA 'windows-owned.jsonl'), $record + "
 ", (New-Object Text.UTF8Encoding($false)))
         } catch {
