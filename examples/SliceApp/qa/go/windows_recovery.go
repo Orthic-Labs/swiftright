@@ -2,6 +2,7 @@ package qa
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -15,5 +16,8 @@ func checkWindowsRecovery(root, data, name string) error {
 		"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
 		"-File", filepath.Join(root, "qa", "recover-windows.ps1"),
 		"-Data", data, "-ExpectedExe", exe, "-Case", name)
-	return cmd.Run()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%w: %s", err, out)
+	}
+	return nil
 }
