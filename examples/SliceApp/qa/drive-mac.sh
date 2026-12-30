@@ -76,11 +76,19 @@ vm() { ssh $SSH_OPTS "admin@$IP" "$@"; }
 
 vm_down() {
   [ -n "$VM_CREATED" ] || return 0
-  "$TART" stop "$VM" >/dev/null 2>&1
-  [ -z "$VM_PID" ] || wait "$VM_PID" 2>/dev/null
-  case "$VM" in sliceapp-qa-*) "$TART" delete "$VM" >/dev/null 2>&1 ;; esac
+  "$TART" stop "$VM" >/dev/null 2>&1 || return 1
+  [ -z "$VM_PID" ] || wait "$VM_PID" 2>/dev/null || :
+  case "$VM" in sliceapp-qa-*) ;; *) return 1 ;; esac
+  "$TART" delete "$VM" >/dev/null 2>&1 || return 1
+  if "$TART" get "$VM" >/dev/null 2>&1; then return 1; fi
+  if [ "${SLICEAPP_QA_MANAGED:-}" = 1 ]; then
+    marker="$SLICEAPP_QA_DATA/vm-owned"
+    [ "$(cat "$marker" 2>/dev/null)" = "$VM" ] || return 1
+    rm "$marker" || return 1
+  fi
   VM_CREATED=""
 }
+
 trap vm_down EXIT
 trap 'vm_down; exit 130' INT TERM
 
@@ -91,6 +99,10 @@ vm_up() {
   log "cloning $VM_BASE -> $VM"
   "$TART" clone "$VM_BASE" "$VM" >&2 || die "tart clone failed"
   VM_CREATED=1
+  if [ "${SLICEAPP_QA_MANAGED:-}" = 1 ]; then
+    [ -n "${SLICEAPP_QA_DATA:-}" ] && [ -d "$SLICEAPP_QA_DATA" ] || die "missing managed data directory"
+    (umask 077; set -C; printf '%s\n' "$VM" > "$SLICEAPP_QA_DATA/vm-owned") || die "cannot record VM ownership"
+  fi
   "$TART" run --no-graphics "$VM" >"${TMPDIR:-/tmp}/$VM.log" 2>&1 &
   VM_PID=$!
   IP=$("$TART" ip --wait 120 "$VM" 2>/dev/null) || die "the VM got no IP address within 120 s"
@@ -140,6 +152,7 @@ assert_build() {
   [ -f "$BUILD_RECORD" ] || die "no .build/qa-build.json: the build case (app.build scenario) must run first"
   rec_commit=$(plutil -extract commit raw -o - "$BUILD_RECORD" 2>/dev/null)
   [ "$rec_commit" = "$COMMIT" ] || die "staged build is for commit $rec_commit, checkout is $COMMIT"
+  codesign --verify --deep --strict "$APP" >&2 || die "staged bundle signature failed"
   now=$(shasum -a 256 "$APP/Contents/MacOS/SliceApp" 2>/dev/null | cut -d' ' -f1)
   [ "$now" = "$(plutil -extract exeSha256 raw -o - "$BUILD_RECORD" 2>/dev/null)" ] || die "staged SliceApp changed since the build case recorded it"
   add_json build "{\"commit\":$(jstr "$rec_commit"),\"exeSha256\":$(jstr "$now")}"
@@ -242,4 +255,5 @@ journey)
   ;;
 esac
 
+if vm_down; then add cleanupVerified true; else OK=false; ERROR="VM cleanup unconfirmed"; add cleanupVerified false; fi
 emit_and_exit

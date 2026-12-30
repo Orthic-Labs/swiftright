@@ -1,0 +1,83 @@
+version = 1
+app = "sliceapp"
+
+[[journey]]
+id = "macos-selfcheck"
+title = "macos selfcheck"
+platforms = ["macos"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestMacosSelfcheck" }
+
+[[journey]]
+id = "windows-selfcheck"
+title = "windows selfcheck"
+platforms = ["windows"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestWindowsSelfcheck" }
+
+[[journey]]
+id = "macos-build"
+title = "macos build"
+platforms = ["macos"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestMacosBuild" }
+
+[[journey]]
+id = "windows-build"
+title = "windows build"
+platforms = ["windows"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestWindowsBuild" }
+
+[[journey]]
+id = "macos-launch"
+title = "macos launch"
+platforms = ["macos"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestMacosLaunch" }
+
+[[journey]]
+id = "windows-launch"
+title = "windows launch"
+platforms = ["windows"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestWindowsLaunch" }
+
+[[journey]]
+id = "macos-journey"
+title = "macos journey"
+platforms = ["macos"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestMacosJourney" }
+
+[[journey]]
+id = "windows-journey"
+title = "windows journey"
+platforms = ["windows"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestWindowsJourney" }
+
+[[journey]]
+id = "invalid-receipts"
+title = "Reject invalid driver receipts"
+platforms = ["macos", "windows"]
+surface = "sdk"
+tier = "fast"
+class = "core"
+go = { output = "sliceapp-qa/sliceapp-qa.test", dir = "qa/go", test = "TestRejectsInvalidReceipts" }

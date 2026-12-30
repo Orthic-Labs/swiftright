@@ -118,7 +118,7 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: false
-      - name: Render workspace gate (preflight, build and tests)
+      - name: Render and QA-driver workspace gate (preflight, build and tests)
         shell: bash
         env:
           GATE_HOME: ${{ runner.temp }}/gate-home
@@ -129,6 +129,8 @@ jobs:
           rm -rf .rustright-gate
           "$RUNNER_TEMP/gate-bin/gate.exe" fetch . --workspace render-swiftright-render
           "$RUNNER_TEMP/gate-bin/gate.exe" build . --workspace render-swiftright-render
+          "$RUNNER_TEMP/gate-bin/gate.exe" fetch . --workspace sliceapp-qa
+          "$RUNNER_TEMP/gate-bin/gate.exe" build . --workspace sliceapp-qa
       # Gate prints only the end of a step's log; a fix needs every error in it.
       - name: Show the failing gate logs
         if: failure()
