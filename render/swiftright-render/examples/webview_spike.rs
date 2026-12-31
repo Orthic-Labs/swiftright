@@ -19,14 +19,14 @@ mod spike {
     use std::time::Duration;
 
     use gpui::{
-        div, prelude::*, px, rgb, size, App, Application, AsyncApp, Bounds, Context, IntoElement, MouseButton, Render,
-        Window, WindowBackgroundAppearance, WindowBounds, WindowOptions,
+        div, prelude::*, px, rgb, size, App, Application, AsyncApp, Bounds, Context, IntoElement,
+        MouseButton, Render, Window, WindowBackgroundAppearance, WindowBounds, WindowOptions,
     };
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
     use webview2_com::{
-        CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
-        ExecuteScriptCompletedHandler,
+        CreateCoreWebView2ControllerCompletedHandler,
+        CreateCoreWebView2EnvironmentCompletedHandler, ExecuteScriptCompletedHandler,
     };
     use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::Foundation::{HWND, POINT, RECT};
@@ -55,7 +55,13 @@ mod spike {
     }
 
     fn block(x: f32, y: f32, w: f32, h: f32, color: u32) -> gpui::Div {
-        div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).bg(rgb(color))
+        div()
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(w))
+            .h(px(h))
+            .bg(rgb(color))
     }
 
     impl Render for Shell {
@@ -72,38 +78,49 @@ mod spike {
             } else {
                 root = root.child(block(0.0, 0.0, W, H, grey));
             }
-            root.child(block(MENU.0, MENU.1, MENU.2, MENU.3, 0xff0000).on_mouse_down(MouseButton::Left, |_, _, _| {
-                MENU_CLICKS.fetch_add(1, SeqCst);
-            }))
+            root.child(
+                block(MENU.0, MENU.1, MENU.2, MENU.3, 0xff0000).on_mouse_down(
+                    MouseButton::Left,
+                    |_, _, _| {
+                        MENU_CLICKS.fetch_add(1, SeqCst);
+                    },
+                ),
+            )
         }
     }
 
     type Slot = Rc<RefCell<Option<ICoreWebView2Controller>>>;
 
     fn create_webview(hwnd: HWND, scale: f32, slot: Slot) {
-        let on_environment = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |result, environment| {
-            result?;
-            let environment = environment.expect("no environment");
-            let slot = slot.clone();
-            let on_controller = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |result, controller| {
+        let on_environment = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
+            move |result, environment| {
                 result?;
-                let controller = controller.expect("no controller");
-                let (x, y, w, h) = WEB;
-                unsafe {
-                    controller.SetBounds(RECT {
-                        left: (x * scale) as i32,
-                        top: (y * scale) as i32,
-                        right: ((x + w) * scale) as i32,
-                        bottom: ((y + h) * scale) as i32,
-                    })?;
-                    controller.SetIsVisible(true)?;
-                    controller.CoreWebView2()?.NavigateToString(PCWSTR::from_raw(HSTRING::from(HTML).as_ptr()))?;
-                }
-                *slot.borrow_mut() = Some(controller);
-                Ok(())
-            }));
-            unsafe { environment.CreateCoreWebView2Controller(hwnd, &on_controller) }
-        }));
+                let environment = environment.expect("no environment");
+                let slot = slot.clone();
+                let on_controller = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
+                    move |result, controller| {
+                        result?;
+                        let controller = controller.expect("no controller");
+                        let (x, y, w, h) = WEB;
+                        unsafe {
+                            controller.SetBounds(RECT {
+                                left: (x * scale) as i32,
+                                top: (y * scale) as i32,
+                                right: ((x + w) * scale) as i32,
+                                bottom: ((y + h) * scale) as i32,
+                            })?;
+                            controller.SetIsVisible(true)?;
+                            controller
+                                .CoreWebView2()?
+                                .NavigateToString(PCWSTR::from_raw(HSTRING::from(HTML).as_ptr()))?;
+                        }
+                        *slot.borrow_mut() = Some(controller);
+                        Ok(())
+                    },
+                ));
+                unsafe { environment.CreateCoreWebView2Controller(hwnd, &on_controller) }
+            },
+        ));
         unsafe {
             CreateCoreWebView2EnvironmentWithOptions(
                 PCWSTR::null(),
@@ -116,7 +133,10 @@ mod spike {
     }
 
     fn screen_point(hwnd: HWND, scale: f32, at: (f32, f32)) -> POINT {
-        let mut p = POINT { x: (at.0 * scale) as i32, y: (at.1 * scale) as i32 };
+        let mut p = POINT {
+            x: (at.0 * scale) as i32,
+            y: (at.1 * scale) as i32,
+        };
         let _ = unsafe { ClientToScreen(hwnd, &mut p) };
         p
     }
@@ -125,11 +145,19 @@ mod spike {
         let p = screen_point(hwnd, scale, at);
         let button = |flags| INPUT {
             r#type: INPUT_MOUSE,
-            Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } },
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT {
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
         };
         unsafe {
             let _ = SetCursorPos(p.x, p.y);
-            SendInput(&[button(MOUSEEVENTF_LEFTDOWN), button(MOUSEEVENTF_LEFTUP)], size_of::<INPUT>() as i32);
+            SendInput(
+                &[button(MOUSEEVENTF_LEFTDOWN), button(MOUSEEVENTF_LEFTUP)],
+                size_of::<INPUT>() as i32,
+            );
         }
     }
 
@@ -137,10 +165,22 @@ mod spike {
         for unit in text.encode_utf16() {
             let key = |flags| INPUT {
                 r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 { ki: KEYBDINPUT { wScan: unit, dwFlags: flags, ..Default::default() } },
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wScan: unit,
+                        dwFlags: flags,
+                        ..Default::default()
+                    },
+                },
             };
             unsafe {
-                SendInput(&[key(KEYEVENTF_UNICODE), key(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
+                SendInput(
+                    &[
+                        key(KEYEVENTF_UNICODE),
+                        key(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+                    ],
+                    size_of::<INPUT>() as i32,
+                );
             }
         }
     }
@@ -155,7 +195,18 @@ mod spike {
             let memory = CreateCompatibleDC(Some(screen));
             let bitmap = CreateCompatibleBitmap(screen, w, h);
             let previous = SelectObject(memory, bitmap.into());
-            BitBlt(memory, 0, 0, w, h, Some(screen), origin.x, origin.y, SRCCOPY | CAPTUREBLT).expect("BitBlt");
+            BitBlt(
+                memory,
+                0,
+                0,
+                w,
+                h,
+                Some(screen),
+                origin.x,
+                origin.y,
+                SRCCOPY | CAPTUREBLT,
+            )
+            .expect("BitBlt");
             SelectObject(memory, previous);
             let mut info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
@@ -168,7 +219,15 @@ mod spike {
                 },
                 ..Default::default()
             };
-            GetDIBits(memory, bitmap, 0, h as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
+            GetDIBits(
+                memory,
+                bitmap,
+                0,
+                h as u32,
+                Some(pixels.as_mut_ptr().cast()),
+                &mut info,
+                DIB_RGB_COLORS,
+            );
             let _ = DeleteObject(bitmap.into());
             let _ = DeleteDC(memory);
             ReleaseDC(None, screen);
@@ -193,11 +252,18 @@ mod spike {
 
     fn color((w, _, pixels): &(i32, i32, Vec<u8>), scale: f32, at: (f32, f32)) -> String {
         let i = (((at.1 * scale) as i32 * w + (at.0 * scale) as i32) * 4) as usize;
-        format!("#{:02x}{:02x}{:02x}", pixels[i + 2], pixels[i + 1], pixels[i])
+        format!(
+            "#{:02x}{:02x}{:02x}",
+            pixels[i + 2],
+            pixels[i + 1],
+            pixels[i]
+        )
     }
 
     async fn wait(cx: &mut AsyncApp, ms: u64) {
-        cx.background_executor().timer(Duration::from_millis(ms)).await;
+        cx.background_executor()
+            .timer(Duration::from_millis(ms))
+            .await;
     }
 
     async fn drive(cx: &mut AsyncApp, hwnd: HWND, scale: f32, slot: Slot, mode: String) {
@@ -228,7 +294,9 @@ mod spike {
             unsafe {
                 controller
                     .CoreWebView2()
-                    .and_then(|view| view.ExecuteScript(PCWSTR::from_raw(script.as_ptr()), &handler))
+                    .and_then(|view| {
+                        view.ExecuteScript(PCWSTR::from_raw(script.as_ptr()), &handler)
+                    })
                     .expect("ExecuteScript");
             }
         }
@@ -246,7 +314,10 @@ mod spike {
     }
 
     pub fn main() {
-        assert!(std::env::var_os("GITHUB_ACTIONS").is_some(), "this spike sends real input: hosted runner only");
+        assert!(
+            std::env::var_os("GITHUB_ACTIONS").is_some(),
+            "this spike sends real input: hosted runner only"
+        );
         let mode = std::env::var("SPIKE_NAME").unwrap_or_else(|_| "spike".into());
         let transparent = std::env::var("SPIKE_BG").is_ok_and(|v| v == "transparent");
         let hole = std::env::var("SPIKE_HOLE").is_ok_and(|v| v == "1");
@@ -263,14 +334,20 @@ mod spike {
                     ..Default::default()
                 },
                 |window, cx| {
-                    let handle = HasWindowHandle::window_handle(window).expect("no native window handle");
-                    let RawWindowHandle::Win32(win32) = handle.as_raw() else { panic!("not a Win32 window") };
+                    let handle =
+                        HasWindowHandle::window_handle(window).expect("no native window handle");
+                    let RawWindowHandle::Win32(win32) = handle.as_raw() else {
+                        panic!("not a Win32 window")
+                    };
                     let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
                     let scale = window.scale_factor();
                     let slot: Slot = Rc::default();
                     create_webview(hwnd, scale, slot.clone());
                     let mode = mode.clone();
-                    cx.spawn(async move |cx: &mut AsyncApp| drive(cx, hwnd, scale, slot, mode).await).detach();
+                    cx.spawn(async move |cx: &mut AsyncApp| {
+                        drive(cx, hwnd, scale, slot, mode).await
+                    })
+                    .detach();
                     cx.new(|_| Shell { hole })
                 },
             );
