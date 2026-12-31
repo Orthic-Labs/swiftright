@@ -14,6 +14,11 @@ case = H / a.case; w = Path(a.witness_file).read_bytes()
 (case / "mac-source/Sources/MacHost").mkdir(parents=True, exist_ok=True)
 (case / "package/Sources/FactoryProbe/Witness.swift").write_bytes(w)
 (case / "mac-source/Sources/MacHost/Witness.swift").write_bytes(w)
+def add_fonts(cfg):
+    if not a.font: return
+    res = case / "package/Resources"; res.mkdir(parents=True, exist_ok=True)
+    for f in a.font: shutil.copy(f, res / Path(f).name)
+    cfg["macArgs"] = cfg.get("macArgs", []) + ["--fonts", ",".join(str(Path(f).resolve()) for f in a.font)]
 if a.dark_host:
     t = (H / "shared-mac-host-dark/CaptureHost.template.swift").read_text()
     assert "ScalePin." in t
@@ -24,6 +29,7 @@ if a.dark_host:
     if a.steps:
         steps = json.loads(Path(a.steps).read_text()); steps = steps["steps"] if isinstance(steps, dict) else steps
         cfg["steps"] = steps; cfg["macArgs"] = ["--steps", json.dumps(steps, separators=(",", ":"))]
+    add_fonts(cfg)
     if cfg: (case / "pair.json").write_text(json.dumps(cfg, indent=1) + "\n")
     print("stamped (dark host)", case); sys.exit(0)
 t = (H / "shared-mac-host/CaptureHost.template.swift").read_text()
@@ -40,9 +46,6 @@ if a.pair_json: cfg.update(json.loads(Path(a.pair_json).read_text()))
 if a.steps:
     steps = json.loads(Path(a.steps).read_text()); steps = steps["steps"] if isinstance(steps, dict) else steps
     cfg["steps"] = steps; cfg["macArgs"] = ["--steps", json.dumps(steps, separators=(",", ":"))]
-if a.font:
-    res = case / "package/Resources"; res.mkdir(parents=True, exist_ok=True)
-    for f in a.font: shutil.copy(f, res / Path(f).name)
-    cfg["macArgs"] = cfg.get("macArgs", []) + ["--fonts", ",".join(str(Path(f).resolve()) for f in a.font)]
+add_fonts(cfg)
 if cfg: (case / "pair.json").write_text(json.dumps(cfg, indent=1) + "\n")
 print("stamped", case)
