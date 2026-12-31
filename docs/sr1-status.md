@@ -449,3 +449,8 @@ Each gate's measurements are in its pair.json. Oracle PASS-WITH-CAVEATS; the Gro
 ## 31 December: squeezed-row shapes for #87
 - factory-pairs 52928895970 (N=20, renderer-0.10-c13b62a4, two attempts): all five pass the block gate on Mac and Windows: `squeezed-segments-v1`, `squeezed-trailing-v1`, `squeezed-title-column-v1`, `squeezed-priority-v1`, `squeezed-dark-v1` (block `swiftui.layout-priority`). These shapes do not reproduce the difference in #87.
 - Limits: all use the bundled Tinos font, so system-font widths are not compared. Cut labels are allowed up to 9 pt. The dark case checks layout under the dark scheme, not dark colours.
+
+## 31 December: system-font widths differ between Mac and Windows (#87)
+- factory-pairs 52936151800 (N=3) and 52938106840 (N=1, two attempts): the same system-font text is narrower on Windows. These cases fail the block gate and stay as the regression cases for the fix.
+- "Accounts and appearance", regular, Mac minus Windows, pt: size 10: 7.2; 11: 6.4; 12: 5.2; 13: 9.6; 15: 8.0; 17: 4.8. At 13 pt: medium 12.0, semibold 10.8, bold 10.8, "STORAGE AND MONITOR" 8.0.
+- The gap is not the same for every character at 13 pt: 16 digits 16.4 (about 1 pt each), 20 `i` 0, 12 `m` 0.8, spaced single letters 4.0. One letter spacing for all characters would overshoot narrow and wide letters; digits need their own amount.
