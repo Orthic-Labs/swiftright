@@ -445,3 +445,7 @@ Each gate's measurements are in its pair.json. Oracle PASS-WITH-CAVEATS; the Gro
 - Windows (`sliceapp-qa` run 52791920835, `master` `7cc90ce1f`, windows-2025): `invalid-receipts`, `windows-selfcheck`, `windows-build`, `windows-launch`, `windows-journey` passed. One green journey run after the ownership-record fix (#114); the failure it fixes was intermittent.
 - Mac (local, `338526246`, app runs in a Tart VM): `invalid-receipts`, `macos-selfcheck`, `macos-build`, `macos-launch`, `macos-journey` passed. `macos-journey` does not drive the UI: the driver edits `rows.json` between two launches.
 - The `rightkit-qa.toml` scenarios are removed. These runs are source-stage checks, not release receipts.
+
+## 31 December: squeezed-row shapes for #87
+- factory-pairs 52928895970 (N=20, renderer-0.10-c13b62a4, two attempts): all five pass the block gate on Mac and Windows: `squeezed-segments-v1`, `squeezed-trailing-v1`, `squeezed-title-column-v1`, `squeezed-priority-v1`, `squeezed-dark-v1` (block `swiftui.layout-priority`). These shapes do not reproduce the difference in #87.
+- Limits: all use the bundled Tinos font, so system-font widths are not compared. Cut labels are allowed up to 9 pt. The dark case checks layout under the dark scheme, not dark colours.
