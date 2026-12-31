@@ -63,9 +63,8 @@ def define(name, rows, spacing=0, typename=None, block="swiftui.layout-priority"
     stack = f"""VStack(alignment: .leading, spacing: {spacing}) {{
 {body}
         }}.frame(width: 240, height: 200, alignment: .topLeading)"""
-    if dark:   # as the paint-states dark cases: the dark host does not centre, and the witness sets its own scheme on the window background
+    if dark:   # layout under the dark scheme, on the host's white ground: the block gate reads a dark background as ink, so dark colours are not checked here
         stack = f"""ZStack(alignment: .topLeading) {{
-            Rectangle().fill(.background)
             {stack}
         }}.frame(width: 320, height: 240).environment(\\.colorScheme, .dark)"""
     CASES[f"{block}/{name}"] = dict(type=typename, pair=extra_pair, dark=dark, body=f"""struct {typename}: View {{
