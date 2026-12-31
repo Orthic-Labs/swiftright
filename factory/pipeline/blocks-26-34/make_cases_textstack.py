@@ -181,6 +181,13 @@ define("squeezed-widths-v1", [width_row("All", 13), width_row("Updates", 13), wi
     block="swiftui.system-font")
 
 
+# calibration for the system font's width gap (#87): one string across sizes, then across weights and character classes
+SAMPLE = "Accounts and appearance"
+define("squeezed-widths-sizes-v1", [width_row(SAMPLE, n) for n in (10, 11, 12, 13, 15, 17)], block="swiftui.system-font")
+define("squeezed-widths-mix-v1", [width_row(SAMPLE, 13, "medium"), width_row(SAMPLE, 13, "semibold"), width_row(SAMPLE, 13, "bold"), width_row("0123456789012345", 13),
+    width_row("STORAGE AND MONITOR", 13), width_row("iiiiiiiiiiiiiiiiiiii", 13), width_row("mmmmmmmmmmmm", 13), width_row("a b c d e f g h i j", 13)], block="swiftui.system-font")
+
+
 def main():
     only = sys.argv[1:]
     for name, c in CASES.items():
