@@ -171,6 +171,16 @@ define("squeezed-dark-v1", [trailing_value(240, A, S), trailing_value(170, A, B)
     row(240, [item(A), item(B, p=1), item(S), item(L)]), row(180, [item(A), item(B, p=1), item(S), item(L)])], dark=("darkAqua", "dark"))
 
 
+# the system font's own widths (#87): one fixedSize Text per row, so each block is that Text's ideal width; natural 0 = never a cut Text, so any gap over 1.5 px is reported
+def width_row(text, size, weight="regular"):
+    ROWNAT.append([0])
+    return (f'            HStack(spacing: 0) {{ Text("{text}").font(.system(size: {size}, weight: .{weight})).fixedSize().overlay {{ Color.red }} }}'
+            f'.frame(width: 240, height: 23, alignment: .leading)')
+define("squeezed-widths-v1", [width_row("All", 13), width_row("Updates", 13), width_row("Unused 90+ days", 13), width_row("Last thirty days", 13),
+    width_row("Accounts and appearance", 13), width_row("1,234.5 GB of 2,000 GB", 13), width_row("Storage monitor", 13, "semibold"), width_row("Updated a few minutes ago", 11)],
+    block="swiftui.system-font")
+
+
 def main():
     only = sys.argv[1:]
     for name, c in CASES.items():
