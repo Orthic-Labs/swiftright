@@ -18,7 +18,7 @@ def add_fonts(cfg):
     if not a.font: return
     res = case / "package/Resources"; res.mkdir(parents=True, exist_ok=True)
     for f in a.font: shutil.copy(f, res / Path(f).name)
-    cfg["macArgs"] = cfg.get("macArgs", []) + ["--fonts", ",".join(str(Path(f).resolve()) for f in a.font)]
+    cfg["macArgs"] = cfg.get("macArgs", []) + ["--fonts", ",".join("{repo}/" + Path(f).resolve().relative_to(H.parents[2]).as_posix() for f in a.font)]
 if a.dark_host:
     t = (H / "shared-mac-host-dark/CaptureHost.template.swift").read_text()
     assert "ScalePin." in t
