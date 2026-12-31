@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
@@ -74,6 +75,14 @@ func capture(_ witness: AnyView, width: CGFloat, height: CGFloat, to path: Strin
 struct MacCaptureHost {
     @MainActor static func main() throws {
         _ = NSApplication.shared
+        // Bundled fonts (block swiftui.font-custom): `--fonts a.ttf,b.otf` registers them for this process before the view exists, as the Windows host registers the same bytes through
+        // the renderer (ABI 0.7 `swr_font_register`).
+        if let list = value("--fonts") {
+            for path in list.split(separator: ",") {
+                var error: Unmanaged<CFError>?
+                guard CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: String(path)) as CFURL, .process, &error) else { throw NSError(domain: "MacHost", code: 20, userInfo: [NSLocalizedDescriptionKey: "font registration failed: \(path)"]) }
+            }
+        }
         guard let png = value("--png") else { throw NSError(domain: "MacHost", code: 3, userInfo: [NSLocalizedDescriptionKey: "--png missing"]) }
         try capture(AnyView(@@WITNESS@@), width: 320, height: 240, to: png, ax: value("--ax"))
     }
