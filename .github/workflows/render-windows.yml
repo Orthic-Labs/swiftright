@@ -52,14 +52,13 @@ jobs:
           $exe = (Resolve-Path "target\x86_64-pc-windows-msvc\release\examples\webview_spike.exe").Path
           Add-Type -AssemblyName System.Drawing
           $modes = @(
-            @{ name = "composed-opaque"; bg = "opaque"; hole = "0"; off = "" },
-            @{ name = "composed-hole-transparent"; bg = "transparent"; hole = "1"; off = "" },
-            @{ name = "composed-hole-opaque"; bg = "opaque"; hole = "1"; off = "" },
-            @{ name = "uncomposed-opaque"; bg = "opaque"; hole = "0"; off = "1" })
+            @{ name = "composed-hole"; bg = "opaque"; hole = "1"; off = ""; clip = "" },
+            @{ name = "composed-hole-clip"; bg = "opaque"; hole = "1"; off = ""; clip = "1" },
+            @{ name = "uncomposed-clip"; bg = "opaque"; hole = "0"; off = "1"; clip = "1" })
           Push-Location $out
           foreach ($m in $modes) {
             $env:SPIKE_NAME = $m.name; $env:SPIKE_BG = $m.bg; $env:SPIKE_HOLE = $m.hole
-            $env:GPUI_DISABLE_DIRECT_COMPOSITION = $m.off
+            $env:GPUI_DISABLE_DIRECT_COMPOSITION = $m.off; $env:SPIKE_CLIP = $m.clip
             $p = Start-Process $exe -PassThru -NoNewWindow -RedirectStandardOutput "$($m.name).json" -RedirectStandardError "$($m.name).err"
             if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "$($m.name): timed out" }
             Write-Host "== $($m.name) exit=$($p.ExitCode)"

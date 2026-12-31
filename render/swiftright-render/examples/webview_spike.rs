@@ -1,6 +1,6 @@
 //! Spike: can a WebView2 page live inside a GPUI 0.2.2 window, take typing, and have GPUI draw a menu over it?
 //! One run per setup, chosen by environment: SPIKE_BG=opaque|transparent, SPIKE_HOLE=0|1, and GPUI's own
-//! GPUI_DISABLE_DIRECT_COMPOSITION. It prints one JSON line and writes a BMP of the window. It clicks and types with
+//! GPUI_DISABLE_DIRECT_COMPOSITION, plus SPIKE_CLIP=1 to cut the menu out of the page's child window. It prints one JSON line and writes a BMP of the window. It clicks and types with
 //! SendInput, so it refuses to run anywhere but a GitHub-hosted runner.
 
 #[cfg(not(windows))]
@@ -32,7 +32,9 @@ mod spike {
     use windows::Win32::Foundation::{HWND, POINT, RECT};
     use windows::Win32::Graphics::Gdi::*;
     use windows::Win32::UI::Input::KeyboardAndMouse::*;
-    use windows::Win32::UI::WindowsAndMessaging::{SetCursorPos, SetForegroundWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindow, SetCursorPos, SetForegroundWindow, GW_CHILD,
+    };
 
     static MENU_CLICKS: AtomicUsize = AtomicUsize::new(0);
 
@@ -45,6 +47,7 @@ mod spike {
     const MENU_AT: (f32, f32) = (150.0, 150.0); // inside both the menu and the page
     const WEB_AT: (f32, f32) = (450.0, 370.0); // page only
     const CHROME_AT: (f32, f32) = (20.0, 20.0); // GPUI only
+    const BESIDE_AT: (f32, f32) = (80.0, 85.0); // menu only: the control click
 
     const HTML: &str = "<body style='margin:0;background:#00ff00'>\
         <input id='t' style='position:absolute;left:150px;top:160px;width:200px;height:40px'>\
@@ -91,6 +94,27 @@ mod spike {
 
     type Slot = Rc<RefCell<Option<ICoreWebView2Controller>>>;
 
+    /// Removes the menu's rectangle from the page's child window, so pixels and clicks there belong to the parent.
+    fn cut_menu_out(parent: HWND, scale: f32) {
+        let px = |v: f32| (v * scale) as i32;
+        unsafe {
+            let child = GetWindow(parent, GW_CHILD).expect("no child window");
+            let keep = CreateRectRgn(0, 0, px(WEB.2), px(WEB.3));
+            let cut = CreateRectRgn(
+                px(MENU.0 - WEB.0),
+                px(MENU.1 - WEB.1),
+                px(MENU.0 + MENU.2 - WEB.0),
+                px(MENU.1 + MENU.3 - WEB.1),
+            );
+            CombineRgn(Some(keep), Some(keep), Some(cut), RGN_DIFF);
+            assert!(
+                SetWindowRgn(child, Some(keep), true) != 0,
+                "SetWindowRgn failed"
+            );
+            let _ = DeleteObject(cut.into());
+        }
+    }
+
     fn create_webview(hwnd: HWND, scale: f32, slot: Slot) {
         let on_environment = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
             move |result, environment| {
@@ -113,6 +137,9 @@ mod spike {
                             controller
                                 .CoreWebView2()?
                                 .NavigateToString(PCWSTR::from_raw(HSTRING::from(HTML).as_ptr()))?;
+                        }
+                        if std::env::var("SPIKE_CLIP").is_ok_and(|v| v == "1") {
+                            cut_menu_out(hwnd, scale);
                         }
                         *slot.borrow_mut() = Some(controller);
                         Ok(())
@@ -280,6 +307,9 @@ mod spike {
         wait(cx, 1_000).await;
         click(hwnd, scale, MENU_AT);
         wait(cx, 1_000).await;
+        let over_page = MENU_CLICKS.load(SeqCst);
+        click(hwnd, scale, BESIDE_AT);
+        wait(cx, 1_000).await;
 
         let answer = Rc::new(RefCell::new(String::from("null")));
         let controller = slot.borrow().clone();
@@ -302,13 +332,13 @@ mod spike {
         }
         wait(cx, 2_000).await;
         println!(
-            "{{\"mode\":\"{mode}\",\"webview\":{},\"chrome\":\"{}\",\"page\":\"{}\",\"menu_over_page\":\"{}\",\"page_typed_and_clicks\":{},\"menu_clicks\":{}}}",
+            "{{\"mode\":\"{mode}\",\"webview\":{},\"chrome\":\"{}\",\"page\":\"{}\",\"menu_over_page\":\"{}\",\"page_typed_and_clicks\":{},\"menu_clicks_over_page\":{over_page},\"menu_clicks_beside_page\":{}}}",
             controller.is_some(),
             color(&shot, scale, CHROME_AT),
             color(&shot, scale, WEB_AT),
             color(&shot, scale, MENU_AT),
             answer.borrow(),
-            MENU_CLICKS.load(SeqCst),
+            MENU_CLICKS.load(SeqCst) - over_page,
         );
         std::process::exit(0);
     }
