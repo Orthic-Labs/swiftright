@@ -39,29 +39,38 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Unit tests
+      # Spike branch only: the renderer's own steps are replaced by the WebView2-in-GPUI test.
+      - name: Build spike
         run: |
-          cargo test --release --locked --target x86_64-pc-windows-msvc *> "$env:RUNNER_TEMP\cargo-test.log"
-          $code = $LASTEXITCODE
-          Get-Content "$env:RUNNER_TEMP\cargo-test.log" -Tail 120
-          exit $code
-      - name: Release DLL
-        run: |
-          cargo build --release --locked --target x86_64-pc-windows-msvc *> "$env:RUNNER_TEMP\cargo-build.log"
-          $code = $LASTEXITCODE
-          Get-Content "$env:RUNNER_TEMP\cargo-build.log" -Tail 60
-          exit $code
-      - name: Collect
+          cargo build --release --locked --target x86_64-pc-windows-msvc --example webview_spike
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run spike
+        timeout-minutes: 10
         run: |
           $out = Join-Path $env:RUNNER_TEMP "render-out"
           New-Item -ItemType Directory -Force $out | Out-Null
-          $dll = "target\x86_64-pc-windows-msvc\release\swiftright_render.dll"
-          Copy-Item $dll $out
-          Copy-Item "$env:RUNNER_TEMP\cargo-test.log", "$env:RUNNER_TEMP\cargo-build.log" $out
-          $hash = (Get-FileHash $dll -Algorithm SHA256).Hash.ToLower()
-          "$hash  swiftright_render.dll" | Set-Content (Join-Path $out "swiftright_render.dll.sha256")
-          "commit=$env:GITHUB_SHA`nrustc=$(rustc --version)" | Set-Content (Join-Path $out "build-info.txt")
-          Write-Host "swiftright_render.dll sha256=$hash"
+          $exe = (Resolve-Path "target\x86_64-pc-windows-msvc\release\examples\webview_spike.exe").Path
+          Add-Type -AssemblyName System.Drawing
+          $modes = @(
+            @{ name = "composed-opaque"; bg = "opaque"; hole = "0"; off = "" },
+            @{ name = "composed-hole-transparent"; bg = "transparent"; hole = "1"; off = "" },
+            @{ name = "composed-hole-opaque"; bg = "opaque"; hole = "1"; off = "" },
+            @{ name = "uncomposed-opaque"; bg = "opaque"; hole = "0"; off = "1" })
+          Push-Location $out
+          foreach ($m in $modes) {
+            $env:SPIKE_NAME = $m.name; $env:SPIKE_BG = $m.bg; $env:SPIKE_HOLE = $m.hole
+            $env:GPUI_DISABLE_DIRECT_COMPOSITION = $m.off
+            $p = Start-Process $exe -PassThru -NoNewWindow -RedirectStandardOutput "$($m.name).json" -RedirectStandardError "$($m.name).err"
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "$($m.name): timed out" }
+            Write-Host "== $($m.name) exit=$($p.ExitCode)"
+            Get-Content "$($m.name).json", "$($m.name).err" -ErrorAction SilentlyContinue | Select-Object -Last 20
+            if (Test-Path "$($m.name).bmp") {
+              $img = [System.Drawing.Image]::FromFile((Resolve-Path "$($m.name).bmp").Path)
+              $img.Save((Join-Path $out "$($m.name).png"), [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
+              Remove-Item "$($m.name).bmp"
+            }
+          }
+          Pop-Location
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: swiftright-render-${{ github.sha }}
